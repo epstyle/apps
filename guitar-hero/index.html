@@ -84,6 +84,12 @@ button.small{padding:8px 12px;font-size:.9rem}
   .chd{display:inline-block;border-radius:7px;padding:0 7px;font-weight:800;font-size:.85em;line-height:1.6;background:#5a4f66;color:#fff;border:2px solid transparent;white-space:nowrap}
   .chd.carry{opacity:.5}
   .chd.on{border-color:#fff;transform:scale(1.18);opacity:1}
+  .strum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:8px}
+  .slot{background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:4px 0 3px;text-align:center;display:flex;flex-direction:column}
+  .slot .ar{font-size:clamp(1.4rem,4.5vw,2.1rem);line-height:1.05;font-weight:800}
+  .slot .ar.D{color:var(--accent)} .slot .ar.U{color:#5fd0e6} .slot .ar.R{color:var(--line)}
+  .slot .ct{font-size:.78rem;color:var(--muted)}
+  .slot.act{border-color:#fff;background:#3a3046}
   .songline{font-weight:700;font-size:1.05rem;min-width:0;overflow-wrap:anywhere}
   .nowrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
   .box{border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;min-height:112px;position:relative;overflow:hidden;background:var(--panel2);color:var(--text);border:2px solid transparent}
@@ -123,6 +129,19 @@ button.small{padding:8px 12px;font-size:.9rem}
         <span class="where" id="nextWhere"></span>
       </div>
     </div>
+    <div id="strumWrap" hidden>
+      <div class="row between">
+        <h2 style="margin:0" id="strumTitle">Ritmo sugerido</h2>
+        <select id="pattern" aria-label="Padrão de batida" class="small">
+          <option value="auto">Escolha automática</option>
+          <option value="simple">Só para baixo</option>
+          <option value="universal">Batida universal</option>
+          <option value="folk">Folk</option>
+          <option value="full">Para baixo e para cima, sem pausas</option>
+        </select>
+      </div>
+      <div class="strum" id="strum"></div>
+    </div>
     <div class="sheet" id="sheet" hidden></div>
     <canvas id="lane" height="84" aria-hidden="true"></canvas>
     <div>
@@ -136,6 +155,7 @@ button.small{padding:8px 12px;font-size:.9rem}
       <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
       <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
     </div>
+    <label class="note" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="autoChk" style="width:20px;height:20px;padding:0"> Aprender automaticamente as músicas novas que tocarem no Spotify</label>
     <p class="note" id="stageNote"></p>
   </section>
 
@@ -206,9 +226,9 @@ button.small{padding:8px 12px;font-size:.9rem}
       <li>Abra esta página no Chrome do tablet ou do computador e, na secção «Spotify», faça a ligação à sua conta.</li>
       <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify, com o altifalante perto do aparelho em que esta página está aberta. Com o Spotify ligado, a escuta termina sozinha no fim da música, ao passo que, sem essa ligação, terá de carregar em «Parar».</li>
       <li>Configure o Easy Chord da guitarra com os acordes que aparecem na secção «Acordes a configurar na guitarra».</li>
-      <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
+      <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra e as setas do ritmo sugerido. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
-    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Esta página só comunica com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
+    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Esta página só comunica com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
   </section>
   <footer class="row between note" style="border-top:1px solid var(--line);padding-top:12px;max-width:none">
     <span><b style="color:var(--text)">EP <span style="color:var(--accent)">Style</span>™</b> &nbsp;© 2026 EP Style. Todos os direitos reservados.</span>
@@ -310,7 +330,7 @@ function assignFrets(used, key){
 }
 /* Limpa a sequência ouvida, junta-a ao que já estava aprendido e distribui os acordes pelos trastes. */
 function finalizeSong(raw, prior){
-  const LAG = 0.7, MIN = 0.45;
+  const LAG = 1.0, MIN = 0.45;
   let list = (prior||[]).map(g=>({c:g.c,t0:g.t0,t1:g.t1}));
   /* Tudo o que a nova escuta cobriu substitui o que lá estava, mesmo onde só ouviu fragmentos curtos. */
   const cover = [];
@@ -347,7 +367,76 @@ function finalizeSong(raw, prior){
   }
   if (!out.length || (out.length<2 && out[0].t1-out[0].t0<5)) return null;
   const vi = (key+9)%12+12;
-  return {segs:out, assign:assignFrets(top,key), key, minor:(dur[vi]||0)>(dur[key]||0), used:top};
+  return {segs:out, assign:assignFrets(top,key), key, minor:(dur[vi]||0)>1.3*(dur[key]||0), used:top};
+}
+
+/* Estima o andamento (BPM) a partir da curva de ataques sonoros, amostrada a intervalos regulares. */
+function onsetCurve(env, rate){
+  const n = env.length, x = new Float32Array(n), half = Math.round(rate*0.25);
+  let acc=0; const pre = new Float64Array(n+1);
+  for (let i=0;i<n;i++){ acc+=env[i]; pre[i+1]=acc; }
+  for (let i=0;i<n;i++){ const a=Math.max(0,i-half), b=Math.min(n,i+half+1); x[i] = Math.max(0, env[i]-(pre[b]-pre[a])/(b-a)); }
+  return x;
+}
+function estimateTempo(env, rate){
+  const n = env.length, x = onsetCurve(env, rate);
+  const ac = lag => { let s=0; for (let i=0;i+lag<n;i++) s+=x[i]*x[i+lag]; return s/(n-lag); };
+  const r0 = ac(0) || 1;
+  const minLag = Math.floor(rate*60/200), maxLag = Math.min(Math.ceil(rate*60/60), (n>>1));
+  let best=-1, bestV=-1; const vals={};
+  for (let lag=minLag; lag<=maxLag; lag++){
+    const bpm = 60*rate/lag, a = ac(lag); vals[lag]=a;
+    const v = a*Math.exp(-0.5*Math.pow(Math.log2(bpm/112)/0.55,2));
+    if (v>bestV){ bestV=v; best=lag; }
+  }
+  if (best<0) return null;
+  let lag = best;
+  if (vals[best-1]!==undefined && vals[best+1]!==undefined){
+    const a=vals[best-1], b=vals[best], c=vals[best+1], d=a-2*b+c;
+    if (d<0) lag = best + 0.5*(a-c)/d;
+  }
+  return {bpm:60*rate/lag, conf:vals[best]/r0};
+}
+/* Grelha de tempos da música: andamento afinado sobre toda a escuta e instante de um tempo. */
+function beatGrid(ft, fv){
+  let a=0, A=0, B=0;
+  for (let i=1;i<=ft.length;i++){ if (i===ft.length || ft[i]<ft[i-1] || ft[i]-ft[i-1]>1.5){ if (i-a>B-A){ A=a; B=i; } a=i; } }
+  if (B-A<600) return null;
+  const rate=50, start=ft[A], n=Math.floor((ft[B-1]-start)*rate); if (n<600) return null;
+  const env = new Float32Array(n); let j=A;
+  for (let i=0;i<n;i++){ const t=start+i/rate; while (j<B-1 && ft[j+1]<t) j++; env[i]=fv[j]; }
+  const W=20*rate, bpms=[];
+  for (let o=0;o+W<=n;o+=W){ const r=estimateTempo(env.subarray(o,o+W),rate); if (r && r.conf>0.05) bpms.push(r.bpm); }
+  if (!bpms.length){ const r=estimateTempo(env,rate); if (!r) return null; bpms.push(r.bpm); }
+  bpms.sort((x,y)=>x-y);
+  const p0 = 60/bpms[bpms.length>>1], x = onsetCurve(env, rate);
+  let best=null;
+  for (let q=-60;q<=60;q++){
+    const per=p0*(1+q*0.0005), steps=Math.max(8,Math.round(per*rate)), sums=new Float32Array(steps);
+    for (let i=0;i<n;i++){ const ph=(i/rate)%per; sums[Math.min(steps-1,Math.floor(ph/per*steps))]+=x[i]; }
+    let mx=0, mi=0, tot=0; for (let s=0;s<steps;s++){ tot+=sums[s]; if (sums[s]>mx){ mx=sums[s]; mi=s; } }
+    const conf = mx/((tot/steps)||1);
+    if (!best || conf>best.conf) best={per, phase:(mi+0.5)/steps*per, conf};
+  }
+  return {bpm:60/best.per, period:best.per, beat0:start+best.phase, conf:best.conf};
+}
+/* Encosta as mudanças de acorde aos tempos da música e encontra o primeiro tempo do compasso. */
+function alignBeats(segs, g){
+  const per = g.period, d = t => { const r=((t-g.beat0)%per+per)%per; return r>per/2 ? r-per : r; };
+  const ch = segs.slice(1).map(s=>s.t0);
+  if (ch.length<4) return {ok:false};
+  let bd=0, bs=Infinity;
+  for (let s=-per/2; s<per/2; s+=0.02){ let e=0; ch.forEach(t=>{ e+=Math.abs(d(t+s)); }); if (e<bs){ bs=e; bd=s; } }
+  if (bs/ch.length > 0.17*per) return {ok:false};
+  const snap = t => { const u=t+bd; return Math.max(0,u-d(u)); };
+  let out = segs.map(s=>({c:s.c,t0:snap(s.t0),t1:snap(s.t1)})).filter(s=>s.t1-s.t0>0.2*per);
+  const res = [];
+  out.forEach(s=>{ const last=res[res.length-1];
+    if (last && s.t0<last.t1) last.t1=s.t0;
+    if (last && last.c===s.c && s.t0-last.t1<0.05) last.t1=s.t1; else res.push(s); });
+  let bo=0, bc=-1;
+  for (let o=0;o<4;o++){ let c=0; res.forEach(s=>{ const m=((Math.round((s.t0-g.beat0)/per)-o)%4+4)%4; c += m===0 ? 1 : m===2 ? 0.5 : 0; }); if (c>bc){ bc=c; bo=o; } }
+  return {ok:true, segs:res.filter(s=>s.t1-s.t0>0.05), beat0:g.beat0+bo*per};
 }
 
 /* Lê uma letra com tempos no formato [mm:ss.cc]. */
@@ -362,7 +451,7 @@ function parseLyrics(txt){
   return {timed, plain};
 }
 
-if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets};
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats};
 </script>
 
 <script>
@@ -379,9 +468,11 @@ let lib = {songs:[], cur:null};
 let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
 let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
 let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
-let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, micDur=0, lastPlaying=false, sheetLines=[], sheetCur=-2;
+let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, micDur=0, lastPlaying=false, fluxT=[], fluxV=[], fluxBuf=null, prevMag=null, fluxTimer=0, lastSlot=-1, shownPat='', sheetLines=[], sheetCur=-2;
 const KEY_PT = ['Dó','Dó sustenido','Ré','Mi bemol','Mi','Fá','Fá sustenido','Sol','Lá bemol','Lá','Si bemol','Si'];
 const recT = () => perf()-t0+(rawBase==='track' && pendingAnchor!=null ? pendingAnchor : 0);
+const PATTERNS = {simple:'D-D-D-D-', universal:'D-DU-UDU', folk:'D-DUD-DU', full:'DUDUDUDU'};
+let autoLearn = true; try{ autoLearn = localStorage.getItem('gh-ep-auto')!=='0'; }catch(e){}
 const mmss = t => Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
 /* ===== Guardar e ler ===== */
@@ -395,7 +486,8 @@ try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
-      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true}));
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0,
+      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0)}));
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
   }
 }catch(e){}
@@ -463,7 +555,7 @@ function renderLib(){
 }
 function renderAll(){
   const s = song(), idle = mode==='idle';
-  renderLib(); renderFrets(); renderAssign();
+  renderLib(); renderFrets(); renderAssign(); renderStrum();
   if (idle) $('btnMic').textContent = s ? 'Voltar a ouvir esta música' : 'Ouvir e aprender a música';
   $('btnDel').hidden = !s; $('btnDel').disabled = !idle; $('btnNew').disabled = !idle;
   $('btnPlay').disabled = !s || mode==='mic' || mode==='demo';
@@ -478,6 +570,28 @@ function renderAll(){
       if (s.anchor===0 && s.segs[0].t0>20) $('stageNote').textContent += ` Os acordes só foram aprendidos a partir de ${mmss(s.segs[0].t0)}, pelo que, para completar a música, deve voltar a ouvi-la desde o princípio.`; }
     else { showNow(-1,'Acorde atual',false); showNext(-1); markFrets(-1,-1); $('stageNote').textContent='Comece por ouvir uma música para a aplicação aprender os acordes.'; }
   }
+}
+function patKey(){ const v = $('pattern').value, s = song(), b = s ? s.bpm : 0; return v!=='auto' ? v : b>=150 ? 'simple' : b>=85 ? 'universal' : 'folk'; }
+function renderStrum(){
+  const s = song(), show = !!(s && s.bpm) && mode!=='mic' && mode!=='demo'; $('strumWrap').hidden = !show;
+  if (!show) return;
+  $('strumTitle').textContent = `Ritmo sugerido · ${Math.round(s.bpm)} BPM`+(s.beatOk ? '' : ' · sem marcação do tempo');
+  const key = patKey(); if (key===shownPat && $('strum').children.length) return; shownPat=key;
+  const box = $('strum'); box.textContent=''; lastSlot=-1;
+  PATTERNS[key].split('').forEach((x,k)=>{
+    const d = document.createElement('div'); d.className='slot';
+    const a = document.createElement('span'); a.className='ar '+(x==='-'?'R':x); a.textContent = x==='D'?'↓':x==='U'?'↑':'·';
+    const c = document.createElement('span'); c.className='ct'; c.textContent = k%2 ? 'e' : String(k/2+1);
+    d.append(a,c); box.append(d);
+  });
+}
+function markStrum(t){
+  const s = song(), slots = $('strum').children; let k=-1;
+  if (s && s.beatOk && s.bpm && mode==='replay' && slots.length===8) k = ((Math.floor((t-s.beat0)/(30/s.bpm))%8)+8)%8;
+  if (k===lastSlot) return;
+  if (lastSlot>=0 && slots[lastSlot]) slots[lastSlot].classList.remove('act');
+  if (k>=0) slots[k].classList.add('act');
+  lastSlot=k;
 }
 /* Folha da música: cada linha da letra com os acordes por cima da palavra em que mudam. */
 function chordEl(k, carry){
@@ -654,18 +768,28 @@ function spNone(){
   if (mode==='replay' && sp && liveSync()){ sp = Object.assign({}, sp, {progress: sp.playing ? sp.progress+(perf()-sp.at) : sp.progress, playing:false, at:perf()}); spRender(); }
   else { sp = null; spRender(); }
 }
+/* Uma música está pronta a acompanhar quando foi aprendida com o relógio do Spotify, do princípio até perto do fim. */
+function isReady(s, info){ return !!(s && s.anchor===0 && s.trackId===info.id && s.segs[0].t0<25 && (!(s.dur>0) || s.segs[s.segs.length-1].t1>s.dur-45)); }
+async function onPlaying(info){
+  if (mode!=='idle') return;
+  if (isReady(song(), info)){ startPlay(); return; }
+  if (!autoLearn || busy) return;
+  let ok=false; try{ const p = await navigator.permissions.query({name:'microphone'}); ok = p.state==='granted'; }catch(e){}
+  if (!ok || mode!=='idle' || !sp || sp.id!==info.id || !sp.playing) return;
+  startMic(true);
+}
 function spGot(info){
   sp = info; spRender();
   if (mode==='replay') setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar', true);
   if (mode==='mic' && rawBase==='track'){
     const same = info.id===pendingTrackId, late = perf()-t0>25;
     const ended = same && ((!info.playing && info.dur>0 && info.progress>=info.dur-3) || (micProg>info.dur*0.9 && info.progress<micProg-5));
-    if (ended || (!same && late)){ const ok = stopAll(); if (ok) spNote('A música chegou ao fim e os acordes ficaram guardados.'); lastTrackId = info.id; lastPlaying = info.playing; return; }
+    if (ended || (!same && late)){ const ok = stopAll(); if (ok) spNote('A música chegou ao fim e os acordes ficaram guardados.'); lastTrackId = info.id; lastPlaying = info.playing; if (ok && same && info.playing) onPlaying(info); return; }
     if (same){ micProg = Math.max(micProg, info.progress); micDur = info.dur; }
   }
   if (mode==='mic' && info.playing && info.progress>0){
     if (pendingTrackId && pendingTrackId!==info.id){
-      raw=[]; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
+      raw=[]; fluxT=[]; fluxV=[]; prevMag=null; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
     }
     if (pendingTrackId!==info.id){
       const cur = song(); if (cur && cur.trackId && cur.trackId!==info.id){ lib.cur=null; shownId=null; }
@@ -674,7 +798,7 @@ function spGot(info){
       if (!$('lyrics').value.trim()) findLyrics(info.title, info.artist, info.dur);
     }
     const a = info.progress-(info.at-t0);
-    if (rawBase==='listen'){ raw.forEach(g=>{ g.t0+=a; if (g.t1!==null) g.t1+=a; }); rawBase='track'; pendingAnchor=a; }
+    if (rawBase==='listen'){ raw.forEach(g=>{ g.t0+=a; if (g.t1!==null) g.t1+=a; }); for (let i=0;i<fluxT.length;i++) fluxT[i]+=a; rawBase='track'; pendingAnchor=a; }
     else if (Math.abs(a-pendingAnchor)>1.5){
       const last = raw[raw.length-1]; if (last && last.t1===null) last.t1 = recT();
       curIdx=-1; tracker.reset(); pendingAnchor=a;
@@ -685,7 +809,7 @@ function spGot(info){
   const resumed = info.playing && !lastPlaying; lastPlaying = info.playing;
   if (info.id===lastTrackId){
     const s = song();
-    if (resumed && mode==='idle' && s && s.trackId===info.id && s.anchor!=null) startPlay();
+    if (resumed && mode==='idle' && (!s || s.trackId===info.id || !s.trackId)) onPlaying(info);
     return;
   }
   lastTrackId = info.id;
@@ -696,9 +820,9 @@ function spGot(info){
   lib.cur = hit ? hit.id : null; save();
   if (!hit){ $('title').value=info.title; $('artist').value=info.artist; $('lyrics').value=''; }
   renderAll();
-  spNote(hit ? 'A música que está a tocar já foi aprendida, pelo que pode carregar em «Tocar com a música».' : 'A música que está a tocar ainda não foi aprendida. Carregue em «Ouvir e aprender a música» e recomece-a de imediato no Spotify.');
+  spNote(hit && isReady(hit, info) ? 'A música que está a tocar já foi aprendida, pelo que a aplicação a acompanha sozinha.' : hit ? 'A música que está a tocar só foi aprendida em parte, pelo que precisa de ser ouvida de novo desde o princípio.' : 'A música que está a tocar ainda não foi aprendida. Carregue em «Ouvir e aprender a música» e recomece-a de imediato no Spotify.');
   if (!hit || !hit.lyrics) findLyrics(info.title, info.artist, info.dur);
-  if (hit && info.playing && hit.anchor!=null && hit.trackId===info.id) startPlay();
+  if (info.playing) onPlaying(info);
 }
 async function findLyrics(title, artist, dur){
   title = String(title||'').trim(); artist = String(artist||'').trim();
@@ -739,18 +863,30 @@ async function ensureCtx(){
     ctx = new (window.AudioContext||window.webkitAudioContext)();
     anaC = ctx.createAnalyser(); anaC.fftSize=16384; anaC.smoothingTimeConstant=0.3;
     anaT = ctx.createAnalyser(); anaT.fftSize=1024; anaT.smoothingTimeConstant=0;
-    specBuf = new Float32Array(anaC.frequencyBinCount); timeBuf = new Float32Array(anaT.fftSize);
+    specBuf = new Float32Array(anaC.frequencyBinCount); timeBuf = new Float32Array(anaT.fftSize); fluxBuf = new Float32Array(anaT.frequencyBinCount);
   }
-  if (ctx.state==='suspended') await ctx.resume();
+  if (ctx.state==='suspended') await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,1500))]);
+  if (ctx.state!=='running') throw new Error('suspenso');
 }
 function beginSession(m){
-  clearInterval(anaTimer); clearTimeout(demoTimer);
+  clearInterval(anaTimer); clearInterval(fluxTimer); clearTimeout(demoTimer);
+  fluxT=[]; fluxV=[]; prevMag=null;
   mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; rawBase='listen'; micProg=0; micDur=0; tracker = new ChordTracker(4); wakeOn();
   $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
   showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
   $('stageNote').textContent = (m==='mic' && tok ? 'A aplicação já está à escuta e começa a gravar os acordes assim que a música arrancar no Spotify, pelo que não há pressa em iniciá-la. ' : '')+'Durante a escuta, os acordes aparecem a cinzento, e as cores dos trastes são atribuídas quando a escuta terminar.';
   renderAll();
-  anaTimer = setInterval(analyse, 100);
+  anaTimer = setInterval(analyse, 100); fluxTimer = setInterval(fluxTick, 20);
+}
+/* Regista a força dos ataques sonoros, para calcular o andamento no fim da escuta. */
+function fluxTick(){
+  if (mode==='mic' && tok && (!sp || !sp.playing)){ prevMag=null; return; }
+  anaT.getFloatFrequencyData(fluxBuf);
+  const nb = Math.min(fluxBuf.length, Math.round(8000/(ctx.sampleRate/anaT.fftSize)));
+  if (!prevMag){ prevMag = new Float32Array(nb); for (let b=1;b<nb;b++) prevMag[b]=Math.pow(10,Math.max(-120,fluxBuf[b])/20); return; }
+  let flux=0;
+  for (let b=1;b<nb;b++){ const m = Math.pow(10, Math.max(-120,fluxBuf[b])/20); if (m>prevMag[b]) flux+=m-prevMag[b]; prevMag[b]=m; }
+  if (fluxT.length<40000){ fluxT.push(recT()); fluxV.push(Math.log(1+flux*2000)); }
 }
 function analyse(){
   anaT.getFloatTimeDomainData(timeBuf);
@@ -771,7 +907,7 @@ function analyse(){
   }
 }
 function stopAll(){
-  clearInterval(anaTimer); clearTimeout(demoTimer); anaTimer=0; wakeOff();
+  clearInterval(anaTimer); clearInterval(fluxTimer); clearTimeout(demoTimer); anaTimer=0; wakeOff();
   if (micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
   if (srcNode){ try{srcNode.disconnect();}catch(e){} srcNode=null; }
   if (demoBus){ try{demoBus.disconnect();}catch(e){} demoBus=null; }
@@ -787,6 +923,13 @@ function stopAll(){
       const s = cur || {id: demo?'demo':'m'+Date.now().toString(36), title:'', artist:'', lyrics: demo?'':$('lyrics').value.slice(0,20000)};
       s.title = demo ? 'Demonstração' : $('title').value.trim().slice(0,120); s.artist = demo ? '' : $('artist').value.trim().slice(0,120);
       const keep = cur && cur.key===fin.key && fin.used.every(c=>cur.assign.includes(c));
+      const grid = beatGrid(fluxT, fluxV);
+      if (grid){
+        s.bpm = Math.round(grid.bpm*10)/10; s.beatOk = false;
+        const al = grid.conf>=1.8 ? alignBeats(fin.segs, grid) : {ok:false};
+        if (al.ok && al.segs.length>=2){ fin.segs = al.segs; s.beat0 = al.beat0; s.beatOk = true; }
+      }
+      if (trk && micDur>0) s.dur = micDur;
       s.segs = fin.segs; if (!keep) s.assign = fin.assign; s.key = fin.key; s.minor = fin.minor; if (!demo && !s.lyrics) s.lyrics = $('lyrics').value.slice(0,20000); s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
       if (!cur) lib.songs.push(s);
       lib.cur = s.id; shownId=null; save(); saved=true;
@@ -800,8 +943,8 @@ function stopAll(){
   renderAll();
   return saved;
 }
-async function startMic(){
-  if (busy) return; busy=true; setMsg('');
+async function startMic(auto){
+  if (busy || mode!=='idle') return; busy=true; setMsg('');
   const none = 'O microfone não está disponível neste ambiente. Abra esta página no navegador Chrome do tablet ou do computador (e não dentro da aplicação Claude) e autorize o microfone quando lhe for pedido. Entretanto, pode usar «Experimentar sem microfone» para ver a aplicação a funcionar.';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg(none); busy=false; return; }
   try{
@@ -809,10 +952,12 @@ async function startMic(){
     await ensureCtx();
     srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT);
     beginSession('mic'); setStatus('A ouvir',true); if (tok) spPoll();
+    if (auto===true) spNote('A música que está a tocar ainda não estava aprendida por completo, por isso a aplicação começou a ouvi-la.');
   }catch(e){
     if (micStream) micStream.getTracks().forEach(t=>t.stop());
     micStream=null;
-    setMsg(e && (e.name==='NotAllowedError'||e.name==='SecurityError') ? none
+    if (e && e.message==='suspenso') spNote('Para a aplicação poder ouvir a música, carregue uma vez em «Ouvir e aprender a música».');
+    else setMsg(e && (e.name==='NotAllowedError'||e.name==='SecurityError') ? none
       : 'Não foi possível abrir o microfone. Confirme que há um microfone ligado e que nenhuma outra aplicação o está a usar em exclusivo.');
   }
   busy=false;
@@ -861,12 +1006,15 @@ function playStep(){
   }
   if (k<0){ const left = -(s.anchor||0)-t; $('nowLbl').textContent = left>0.05 ? `Comece a música em ${Math.ceil(left)}` : 'Prepare este acorde'; $('nextFill').style.width='0'; }
   else if (nxt) $('nextFill').style.width = Math.max(0,Math.min(100,100*(t-g[k].t0)/Math.max(0.2,nxt.t0-g[k].t0)))+'%';
-  updateSheet(t-(liveSync()?nudge:0), k);
+  updateSheet(t-(liveSync()?nudge:0), k); markStrum(t);
 }
 function frame(){ try{ if (mode==='replay') playStep(); drawLane(); }catch(e){ if (mode==='replay') stopAll(); } requestAnimationFrame(frame); }
 
 /* ===== Controlos ===== */
-$('btnMic').onclick = () => { (mode==='mic'||mode==='demo') ? stopAll() : startMic(); };
+$('btnMic').onclick = () => { (mode==='mic'||mode==='demo') ? stopAll() : startMic(false); };
+$('pattern').onchange = () => { shownPat=''; renderStrum(); };
+$('autoChk').checked = autoLearn;
+$('autoChk').onchange = () => { autoLearn = $('autoChk').checked; try{ localStorage.setItem('gh-ep-auto', autoLearn?'1':'0'); }catch(e){} };
 $('btnDemo').onclick = startDemo;
 $('btnPlay').onclick = () => { mode==='replay' ? stopAll() : startPlay(); };
 function shift(d){ const s=song(); if (s && liveSync()){ nudge+=d; s.nudge=nudge; save(); } else t0-=d; }
