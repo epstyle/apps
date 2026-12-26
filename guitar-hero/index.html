@@ -116,6 +116,13 @@ button.small{padding:8px 12px;font-size:.9rem}
   </style>
   <section class="panel stage" aria-live="off">
     <div class="row between"><span class="songline" id="songLine"></span><span class="note" id="keyLine" style="margin:0"></span></div>
+    <div class="row">
+      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
+      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
+      <button id="btnDemo">Experimentar sem microfone</button>
+      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
+      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
+    </div>
     <div class="nowrow">
       <div class="box big" id="boxNow">
         <span class="eyebrow" id="nowLbl">Acorde atual</span>
@@ -147,13 +154,6 @@ button.small{padding:8px 12px;font-size:.9rem}
     <div>
       <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
       <div class="frets" id="frets"></div>
-    </div>
-    <div class="row">
-      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
-      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
-      <button id="btnDemo">Experimentar sem microfone</button>
-      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
-      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
     </div>
     <label class="note" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="autoChk" style="width:20px;height:20px;padding:0"> Aprender automaticamente as músicas novas que tocarem no Spotify</label>
     <p class="note" id="stageNote"></p>
