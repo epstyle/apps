@@ -120,8 +120,10 @@ button.small{padding:8px 12px;font-size:.9rem}
       <button class="primary" id="btnMic">Ouvir e aprender a música</button>
       <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
       <button id="btnDemo">Experimentar sem microfone</button>
-      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
-      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
+      <button class="small" id="btnEarlier" hidden>Acordes mais cedo</button>
+      <button class="small" id="btnLater" hidden>Acordes mais tarde</button>
+      <button class="small" id="btnLyEarlier" hidden>Letra mais cedo</button>
+      <button class="small" id="btnLyLater" hidden>Letra mais tarde</button>
     </div>
     <div class="nowrow">
       <div class="box big" id="boxNow">
@@ -530,7 +532,7 @@ try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
-      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0,
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
       bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0)}));
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
   }
@@ -647,9 +649,11 @@ function chordEl(k, carry){
 function buildSheet(){
   const s = song(), box = $('sheet'); box.textContent=''; sheetLines=[]; sheetCur=-2;
   const L = lyr.timed;
-  if (!s || !L.some(l=>l.text) || mode==='mic' || mode==='demo'){ box.hidden=true; return; }
+  const has = !!s && L.some(l=>l.text) && mode!=='mic' && mode!=='demo';
+  $('btnLyEarlier').hidden = $('btnLyLater').hidden = !has;
+  if (!has){ box.hidden=true; return; }
   box.hidden=false;
-  const off = s.anchor||0, g = s.segs;
+  const off = (s.anchor||0)-(s.lyOff||0), g = s.segs;
   /* Linha só de acordes, para a introdução, as partes instrumentais e o final. */
   const chordRow = (label, a, b) => {
     const ks = []; g.forEach((x,k)=>{ if (x.t0 >= a-0.25 && x.t0 < b-0.25) ks.push(k); });
@@ -1043,7 +1047,7 @@ function startPlay(){
   mode='replay'; t0 = perf()+3.5+(s.anchor||0); nudge = s.nudge||0; lastK=-99; lastTrackId = sp ? sp.id : lastTrackId; wakeOn();
   $('btnPlay').textContent='Parar'; $('btnPlay').className='stop'; $('btnMic').disabled=true; $('btnDemo').disabled=true;
   $('btnEarlier').hidden=$('btnLater').hidden=false;
-  $('stageNote').textContent = 'Se os acordes chegarem cedo ou tarde em relação à música, use os botões «Adiantar» e «Atrasar».';
+  $('stageNote').textContent = 'Se os acordes ou a letra chegarem cedo ou tarde em relação à música, acerte-os com os botões «Acordes mais cedo», «Acordes mais tarde», «Letra mais cedo» e «Letra mais tarde».';
   setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar',true); renderAll();
 }
 function playStep(){
@@ -1070,6 +1074,9 @@ $('autoChk').onchange = () => { autoLearn = $('autoChk').checked; try{ localStor
 $('btnDemo').onclick = startDemo;
 $('btnPlay').onclick = () => { mode==='replay' ? stopAll() : startPlay(); };
 function shift(d){ const s=song(); if (s && liveSync()){ nudge+=d; s.nudge=nudge; save(); } else t0-=d; }
+function lyShift(d){ const s=song(); if (!s) return; s.lyOff = Math.max(-15,Math.min(15,(s.lyOff||0)+d)); save(); buildSheet(); $('stageNote').textContent = s.lyOff ? `A letra está ${Math.abs(s.lyOff).toFixed(1).replace('.',',')} s ${s.lyOff>0?'mais tarde':'mais cedo'} do que na fonte original.` : 'A letra está no tempo da fonte original.'; }
+$('btnLyEarlier').onclick = () => lyShift(-0.5);
+$('btnLyLater').onclick = () => lyShift(0.5);
 $('btnEarlier').onclick = () => shift(0.25);
 $('btnLater').onclick = () => shift(-0.25);
 $('libSel').onchange = () => { lib.cur = $('libSel').value||null; save(); if (!lib.cur){ $('title').value=$('artist').value=$('lyrics').value=''; } renderAll(); };
