@@ -72,6 +72,74 @@ button.small{padding:8px 12px;font-size:.9rem}
   <noscript><div class="msg show">Esta aplicação precisa de JavaScript ativo no navegador para funcionar.</div></noscript>
 
   <style>
+  .stage{display:flex;flex-direction:column;gap:14px}
+  .sheet{max-height:330px;overflow-y:auto;background:var(--panel2);border-radius:14px;padding:8px 16px;position:relative}
+  .sl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 .4em;padding:7px 0;opacity:.55;font-size:clamp(1.05rem,2.4vw,1.4rem)}
+  .sl.cur{opacity:1;font-weight:700}
+  .sl.past{opacity:.3}
+  .sl .tag{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);align-self:center;margin-right:.7em;font-weight:600}
+  .sw{display:inline-flex;flex-direction:column;align-items:flex-start}
+  .sw .cb{display:flex;gap:3px;min-height:1.9em;margin-bottom:2px;align-items:flex-end}
+  .sw.sung .tx{color:var(--accent)}
+  .chd{display:inline-block;border-radius:7px;padding:0 7px;font-weight:800;font-size:.85em;line-height:1.6;background:#5a4f66;color:#fff;border:2px solid transparent;white-space:nowrap}
+  .chd.carry{opacity:.5}
+  .chd.on{border-color:#fff;transform:scale(1.18);opacity:1}
+  .songline{font-weight:700;font-size:1.05rem;min-width:0;overflow-wrap:anywhere}
+  .nowrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
+  .box{border-radius:18px;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;min-height:112px;position:relative;overflow:hidden;background:var(--panel2);color:var(--text);border:2px solid transparent}
+  .box .eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.85;position:relative}
+  .box .name{font-weight:800;line-height:1;letter-spacing:-.03em;position:relative}
+  .box.big .name{font-size:clamp(3rem,10vw,5rem)}
+  .box.next .name{font-size:clamp(2.2rem,7vw,3.4rem)}
+  .box .where{font-weight:600;position:relative}
+  .box.big.on{border-color:#fff;animation:glow 1s infinite}
+  @keyframes glow{50%{border-color:rgba(255,255,255,.25)}}
+  .box .fill{position:absolute;left:0;bottom:0;height:10px;width:0;background:currentColor;opacity:.85}
+  .count{font-size:clamp(3rem,12vw,6rem);font-weight:800;color:var(--accent);line-height:1}
+  canvas#lane{width:100%;height:84px;display:block;border-radius:12px;background:var(--panel2)}
+  .frets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .fret{border-radius:12px;padding:8px 2px 6px;text-align:center;border:3px solid transparent;position:relative;min-width:0}
+  .fret b{display:block;font-size:clamp(1rem,4.4vw,1.7rem);font-weight:800;line-height:1.1}
+  .fret small{font-size:.72rem;font-weight:600;opacity:.9}
+  .fret.cur{border-color:#fff;transform:translateY(-4px) scale(1.06);animation:glow .8s infinite}
+  .fret.cur{box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  .fret.nx::before{content:"▼";position:absolute;top:-17px;left:50%;transform:translateX(-50%);color:var(--text);font-size:.8rem}
+  .c1{background:var(--t1);color:#fff}.c2{background:var(--t2);color:#fff}.c3{background:var(--t3);color:#fff}.c4{background:var(--t4);color:#fff}
+  .c5{background:var(--t5);color:#06222b}.c6{background:var(--t6);color:#2b2400}.c7{background:var(--t7);color:#33072a}
+  @media (max-width:560px){.box{min-height:96px}}
+  </style>
+  <section class="panel stage" aria-live="off">
+    <div class="row between"><span class="songline" id="songLine"></span><span class="note" id="keyLine" style="margin:0"></span></div>
+    <div class="nowrow">
+      <div class="box big" id="boxNow">
+        <span class="eyebrow" id="nowLbl">Acorde atual</span>
+        <span class="name" id="nowName">…</span>
+        <span class="where" id="nowWhere"></span>
+      </div>
+      <div class="box next" id="boxNext">
+        <i class="fill" id="nextFill"></i>
+        <span class="eyebrow">A seguir</span>
+        <span class="name" id="nextName">…</span>
+        <span class="where" id="nextWhere"></span>
+      </div>
+    </div>
+    <div class="sheet" id="sheet" hidden></div>
+    <canvas id="lane" height="84" aria-hidden="true"></canvas>
+    <div>
+      <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
+      <div class="frets" id="frets"></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
+      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
+      <button id="btnDemo">Experimentar sem microfone</button>
+      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
+      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
+    </div>
+    <p class="note" id="stageNote"></p>
+  </section>
+
+  <style>
   .songgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
   .field{display:flex;flex-direction:column;gap:5px}
   .field label{font-size:.85rem;color:var(--muted)}
@@ -113,64 +181,6 @@ button.small{padding:8px 12px;font-size:.9rem}
   </section>
 
   <style>
-  .stage{display:flex;flex-direction:column;gap:14px}
-  .lyric{min-height:3.4em;text-align:center}
-  .lyric .cur{font-size:clamp(1.2rem,4.2vw,1.9rem);font-weight:700}
-  .lyric .nxt{color:var(--muted);font-size:1rem}
-  .nowrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
-  .box{border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;min-height:150px;position:relative;overflow:hidden;background:var(--panel2);color:var(--text);border:2px solid transparent}
-  .box .eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.85;position:relative}
-  .box .name{font-weight:800;line-height:1;letter-spacing:-.03em;position:relative}
-  .box.big .name{font-size:clamp(4rem,15vw,7.5rem)}
-  .box.next .name{font-size:clamp(2.6rem,9vw,4.4rem)}
-  .box .where{font-weight:600;position:relative}
-  .box.big.on{border-color:#fff;animation:glow 1s infinite}
-  @keyframes glow{50%{border-color:rgba(255,255,255,.25)}}
-  .box .fill{position:absolute;left:0;bottom:0;height:10px;width:0;background:currentColor;opacity:.85}
-  .count{font-size:clamp(3rem,12vw,6rem);font-weight:800;color:var(--accent);line-height:1}
-  canvas#lane{width:100%;height:84px;display:block;border-radius:12px;background:var(--panel2)}
-  .frets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-  .fret{border-radius:12px;padding:8px 2px 6px;text-align:center;border:3px solid transparent;position:relative;min-width:0}
-  .fret b{display:block;font-size:clamp(1rem,4.4vw,1.7rem);font-weight:800;line-height:1.1}
-  .fret small{font-size:.72rem;font-weight:600;opacity:.9}
-  .fret.cur{border-color:#fff;transform:translateY(-4px) scale(1.06);animation:glow .8s infinite}
-  .fret.cur{box-shadow:0 0 0 3px rgba(255,255,255,.35)}
-  .fret.nx::before{content:"▼";position:absolute;top:-17px;left:50%;transform:translateX(-50%);color:var(--text);font-size:.8rem}
-  .c1{background:var(--t1);color:#fff}.c2{background:var(--t2);color:#fff}.c3{background:var(--t3);color:#fff}.c4{background:var(--t4);color:#fff}
-  .c5{background:var(--t5);color:#06222b}.c6{background:var(--t6);color:#2b2400}.c7{background:var(--t7);color:#33072a}
-  @media (max-width:560px){.nowrow{grid-template-columns:1fr}.box{min-height:120px}}
-  </style>
-  <section class="panel stage" aria-live="off">
-    <div class="lyric" id="lyric" hidden><div class="cur" id="lyCur"></div><div class="nxt" id="lyNxt"></div></div>
-    <div class="nowrow">
-      <div class="box big" id="boxNow">
-        <span class="eyebrow" id="nowLbl">Acorde atual</span>
-        <span class="name" id="nowName">…</span>
-        <span class="where" id="nowWhere"></span>
-      </div>
-      <div class="box next" id="boxNext">
-        <i class="fill" id="nextFill"></i>
-        <span class="eyebrow">A seguir</span>
-        <span class="name" id="nextName">…</span>
-        <span class="where" id="nextWhere"></span>
-      </div>
-    </div>
-    <canvas id="lane" height="84" aria-hidden="true"></canvas>
-    <div>
-      <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
-      <div class="frets" id="frets"></div>
-    </div>
-    <div class="row">
-      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
-      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
-      <button id="btnDemo">Experimentar sem microfone</button>
-      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
-      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
-    </div>
-    <p class="note" id="stageNote"></p>
-  </section>
-
-  <style>
   .assign{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
   .asg{border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
   .asg span{font-weight:700;font-size:.85rem}
@@ -178,7 +188,7 @@ button.small{padding:8px 12px;font-size:.9rem}
   </style>
   <section class="panel">
     <h2>Acordes a configurar na guitarra</h2>
-    <p class="note" style="margin:0 0 12px">Na aplicação da Aeroband, em Free Play, abra o Easy Chord e atribua a cada traste o acorde indicado abaixo, para que a cor do ecrã corresponda ao som do traste. A distribuição é proposta automaticamente depois de a música ser aprendida, e pode alterá-la aqui se preferir outra.</p>
+    <p class="note" style="margin:0 0 12px">Na aplicação da Aeroband, em Free Play, abra o Easy Chord e atribua a cada traste o acorde indicado abaixo, para que a cor do ecrã corresponda ao som do traste. A distribuição segue a função de cada acorde no tom da música, do 1.º ao 6.º traste, pelo que duas músicas no mesmo tom usam a mesma configuração da guitarra. Se preferir outra distribuição, pode alterá-la aqui.</p>
     <div class="assign" id="assign"></div>
     <p class="note" id="assignNote"></p>
   </section>
@@ -194,9 +204,9 @@ button.small{padding:8px 12px;font-size:.9rem}
     <h2>Como usar</h2>
     <ol class="note" style="padding-left:20px;margin:0">
       <li>Abra esta página no Chrome do tablet ou do computador e, na secção «Spotify», faça a ligação à sua conta.</li>
-      <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify do telemóvel, com o altifalante perto do aparelho que está a ouvir. No fim da música, carregue em «Parar».</li>
+      <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify, com o altifalante perto do aparelho que está a ouvir. Com o Spotify ligado, a escuta termina sozinha no fim da música, e sem essa ligação deve carregar em «Parar».</li>
       <li>Configure o Easy Chord da guitarra com os acordes que aparecem na secção «Acordes a configurar na guitarra».</li>
-      <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
+      <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
     <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Esta página só comunica com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
   </section>
@@ -266,27 +276,67 @@ class ChordTracker{
   }
 }
 
-/* Limpa a sequência ouvida: fica com um máximo de sete acordes e distribui-os pelos trastes. */
-function finalizeSong(raw){
-  let segs = raw.filter(g=>g.t1-g.t0>=0.4).map(g=>({c:g.c,t0:Math.max(0,g.t0-0.5),t1:Math.max(0.1,g.t1-0.5)}));
-  if (!segs.length) return null;
-  const dur = {}; let total=0;
-  segs.forEach(g=>{ dur[g.c]=(dur[g.c]||0)+(g.t1-g.t0); total+=g.t1-g.t0; });
+/* Substitui, numa lista de segmentos, o intervalo ocupado por um segmento mais recente. */
+function cutInto(list, g){
+  const out = [];
+  for (const x of list){
+    if (x.t1<=g.t0 || x.t0>=g.t1){ out.push(x); continue; }
+    if (x.t0<g.t0) out.push({c:x.c,t0:x.t0,t1:g.t0});
+    if (x.t1>g.t1) out.push({c:x.c,t0:g.t1,t1:x.t1});
+  }
+  out.push(g); return out;
+}
+/* Tom maior cujos seis acordes naturais (I, ii, iii, IV, V, vi) cobrem mais tempo da música. */
+const degreesOf = k => [k,(k+2)%12+12,(k+4)%12+12,(k+5)%12,(k+7)%12,(k+9)%12+12];
+function detectKey(dur){
+  let best=0, bs=-1;
+  for (let k=0;k<12;k++){
+    let s=0; degreesOf(k).forEach(c=>s+=dur[c]||0);
+    s += 0.2*(dur[k]||0) + 0.1*(dur[(k+9)%12+12]||0);
+    if (s>bs+1e-9){ bs=s; best=k; }
+  }
+  return best;
+}
+/* Trastes por função: 1.º = I, 2.º = ii, 3.º = iii, 4.º = IV, 5.º = V, 6.º = vi; os acordes de fora do tom ocupam o 7.º e depois os graus não usados. */
+function assignFrets(used, key){
+  const a = degreesOf(key).concat([-1]);
+  const extra = used.filter(c=>!a.includes(c));
+  const free = [6,2,1,5,3,4,0].filter(i=> i===6 || !used.includes(a[i]));
+  extra.forEach((c,j)=>{ if (j<free.length) a[free[j]]=c; });
+  return a;
+}
+/* Limpa a sequência ouvida, junta-a ao que já estava aprendido e distribui os acordes pelos trastes. */
+function finalizeSong(raw, prior){
+  const LAG = 0.7;
+  let list = (prior||[]).map(g=>({c:g.c,t0:g.t0,t1:g.t1}));
+  for (const g of raw){
+    if (!(g.t1-g.t0>=0.6)) continue;
+    const n = {c:g.c, t0:Math.max(0,g.t0-LAG), t1:Math.max(0.1,g.t1-LAG)};
+    if (n.t1-n.t0>=0.3) list = cutInto(list,n);
+  }
+  list.sort((a,b)=>a.t0-b.t0);
+  if (!list.length) return null;
+  const sum = () => { const d={}; list.forEach(g=>{ d[g.c]=(d[g.c]||0)+(g.t1-g.t0); }); return d; };
+  let dur = sum();
+  for (let r=0;r<12;r++){
+    const a=dur[r]||0, b=dur[r+12]||0; if (!a || !b) continue;
+    const lo = a<b ? r : r+12, hi = a<b ? r+12 : r;
+    if (dur[lo] < 0.25*dur[hi]) list.forEach(g=>{ if (g.c===lo) g.c=hi; });
+  }
+  dur = sum();
+  const total = Object.values(dur).reduce((x,y)=>x+y,0);
   const ranked = Object.keys(dur).map(Number).sort((a,b)=>dur[b]-dur[a]);
   const top = ranked.filter((c,i)=> i<7 && (i<2 || dur[c]/total>=0.03));
   const out = [];
-  for (const g of segs){
+  for (const g of list){
     const last = out[out.length-1];
-    if (!top.includes(g.c)){ if (last) last.t1=g.t1; continue; }
+    if (!top.includes(g.c)){ if (last && g.t0-last.t1<0.6) last.t1=g.t1; continue; }
     if (last && last.c===g.c && g.t0-last.t1<0.6) last.t1=g.t1;
     else { if (last && g.t0-last.t1<0.6) last.t1=g.t0; out.push({c:g.c,t0:g.t0,t1:g.t1}); }
   }
   if (!out.length || (out.length<2 && out[0].t1-out[0].t0<5)) return null;
-  const tonic = top[0]%12;
-  const order = top.slice().sort((a,b)=>(((a%12-tonic+12)%12)-((b%12-tonic+12)%12)) || (a-b));
-  const assign = [-1,-1,-1,-1,-1,-1,-1];
-  order.forEach((c,i)=>assign[i]=c);
-  return {segs:out, assign};
+  const key = detectKey(dur);
+  return {segs:out, assign:assignFrets(top,key), key};
 }
 
 /* Lê uma letra com tempos no formato [mm:ss.cc]. */
@@ -301,7 +351,7 @@ function parseLyrics(txt){
   return {timed, plain};
 }
 
-if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics};
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets};
 </script>
 
 <script>
@@ -311,14 +361,17 @@ const FRET_INK = ['#fff','#fff','#fff','#fff','#06222b','#2b2400','#33072a'];
 const FRET_PT  = ['verde','azul','laranja','roxo','azul-claro','amarelo','rosa'];
 const OPEN_MIDI = [40,45,50,55,59,64];
 const DEMO_SHAPES = {7:[3,2,0,0,0,3], 2:[-1,-1,0,2,3,2], 16:[0,2,2,0,0,0], 0:[-1,3,2,0,1,0]};
-const GATE_DB = -62, STORE = 'guitar-hero-ep-style';
+const GATE_DB = -55, STORE = 'guitar-hero-ep-style';
 const perf = () => performance.now()/1000;
 
 let lib = {songs:[], cur:null};
 let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
 let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
 let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
-let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0;
+let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, sheetLines=[], sheetCur=-2;
+const KEY_PT = ['Dó','Dó sustenido','Ré','Mi bemol','Mi','Fá','Fá sustenido','Sol','Lá bemol','Lá','Si bemol','Si'];
+const recT = () => perf()-t0+(rawBase==='track' && pendingAnchor!=null ? pendingAnchor : 0);
+const mmss = t => Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
 /* ===== Guardar e ler ===== */
 const okInt = (v,lo,hi) => Number.isInteger(v) && v>=lo && v<=hi;
@@ -331,7 +384,7 @@ try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
-      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0}));
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null}));
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
   }
 }catch(e){}
@@ -406,17 +459,78 @@ function renderAll(){
   if (idle){
     if (s && shownId!==s.id){ $('title').value=s.title; $('artist').value=s.artist; $('lyrics').value=s.lyrics||''; }
     shownId = s ? s.id : null;
-    lyr = parseLyrics(s ? s.lyrics : ''); showLyricIdle();
+    lyr = parseLyrics(s ? s.lyrics : ''); buildSheet();
+    $('songLine').textContent = s ? (s.title||'Música sem título')+(s.artist ? ' · '+s.artist : '') : '';
+    $('keyLine').textContent = s && s.key!=null ? `Tom detetado: ${KEY_PT[s.key]} maior (${CHORD_LABEL[s.key]})` : '';
     if (s){ showNow(s.segs[0].c,'Primeiro acorde',false); showNext(s.segs[1]?s.segs[1].c:-1); markFrets(-1,s.segs[0].c);
-      $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.'; }
+      $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.';
+      if (s.anchor===0 && s.segs[0].t0>20) $('stageNote').textContent += ` Os acordes só foram aprendidos a partir do minuto ${mmss(s.segs[0].t0)}, pelo que, para completar a música, deve voltar a ouvi-la desde o princípio.`; }
     else { showNow(-1,'Acorde atual',false); showNext(-1); markFrets(-1,-1); $('stageNote').textContent='Comece por ouvir uma música para a aplicação aprender os acordes.'; }
   }
 }
-function showLyricIdle(){
-  const has = lyr.timed.length || lyr.plain.length; $('lyric').hidden = !has;
-  if (!has) return;
-  $('lyCur').textContent = lyr.timed.length ? lyr.timed[0].text : lyr.plain[0];
-  $('lyNxt').textContent = lyr.timed.length ? (lyr.timed[1]?lyr.timed[1].text:'') : (lyr.plain[1]||'');
+/* Folha da música: cada linha da letra com os acordes por cima da palavra em que mudam. */
+function chordEl(k, carry){
+  const s = song(), c = s.segs[k].c, f = s.assign.indexOf(c), e = document.createElement('span');
+  e.className = 'chd'+(carry?' carry':''); e.textContent = CHORD_LABEL[c]; e.dataset.k = k;
+  if (f>=0){ e.style.background = FRET_HEX[f]; e.style.color = FRET_INK[f]; }
+  return e;
+}
+function buildSheet(){
+  const s = song(), box = $('sheet'); box.textContent=''; sheetLines=[]; sheetCur=-2;
+  const L = lyr.timed;
+  if (!s || !L.some(l=>l.text) || mode==='mic' || mode==='demo'){ box.hidden=true; return; }
+  box.hidden=false;
+  const off = s.anchor||0, g = s.segs;
+  const firstT = L.find(l=>l.text).t-off;
+  const intro = []; g.forEach((x,i)=>{ if (x.t0 < firstT-0.25) intro.push(i); });
+  if (intro.length){
+    const row = document.createElement('div'); row.className='sl';
+    const tag = document.createElement('span'); tag.className='tag'; tag.textContent='Introdução';
+    const w = document.createElement('span'); w.className='sw'; const cb = document.createElement('span'); cb.className='cb';
+    intro.forEach(i=>cb.append(chordEl(i,false))); w.append(cb); row.append(tag,w); box.append(row);
+    sheetLines.push({el:row, t0:-1e9, words:[]});
+  }
+  for (let i=0;i<L.length;i++){
+    if (!L[i].text) continue;
+    const start = L[i].t-off, next = Math.max(start+0.2, i+1<L.length ? L[i+1].t-off : start+8);
+    const words = L[i].text.split(/\s+/).filter(Boolean);
+    const total = words.reduce((a,w)=>a+w.length+1,0);
+    const sung = Math.min(next-start, Math.max(1.2, words.length*0.42+0.4));
+    const wt = []; let acc=0; words.forEach(w=>{ wt.push(start+sung*acc/total); acc+=w.length+1; });
+    const per = words.map(()=>[]), trail = [];
+    let k0=-1; for (let k=0;k<g.length;k++) if (g[k].t0 < start-0.25) k0=k;
+    if (k0>=0 && g[k0].t1 > start-0.25) per[0].push([k0,true]);
+    for (let k=0;k<g.length;k++){
+      const t = g[k].t0; if (t < start-0.25 || t >= next-0.25) continue;
+      if (t > start+sung){ trail.push(k); continue; }
+      let j=0; for (let m=0;m<wt.length;m++) if (wt[m] <= t+0.2) j=m;
+      per[j].push([k,false]);
+    }
+    const row = document.createElement('div'); row.className='sl'; const ws = [];
+    words.forEach((w,j)=>{
+      const sw = document.createElement('span'); sw.className='sw';
+      const cb = document.createElement('span'); cb.className='cb'; per[j].forEach(([k,c])=>cb.append(chordEl(k,c)));
+      const tx = document.createElement('span'); tx.className='tx'; tx.textContent = w;
+      sw.append(cb,tx); row.append(sw); ws.push({el:sw,t:wt[j]});
+    });
+    if (trail.length){ const sw = document.createElement('span'); sw.className='sw'; const cb = document.createElement('span'); cb.className='cb';
+      trail.forEach(k=>cb.append(chordEl(k,false))); const tx = document.createElement('span'); tx.className='tx'; tx.textContent='\u00a0'; sw.append(cb,tx); row.append(sw); }
+    box.append(row); sheetLines.push({el:row, t0:start, words:ws});
+  }
+  box.scrollTop = 0;
+}
+function updateSheet(t, k){
+  if (!sheetLines.length) return;
+  let c=-1; for (let i=0;i<sheetLines.length;i++) if (t>=sheetLines[i].t0-0.3) c=i;
+  if (c!==sheetCur){
+    sheetLines.forEach((l,i)=>{ l.el.classList.toggle('cur',i===c); l.el.classList.toggle('past',i<c); });
+    sheetCur=c; const box = $('sheet'), el = c>=0 ? sheetLines[c].el : null;
+    box.scrollTop = el ? Math.max(0, el.offsetTop-box.clientHeight*0.28) : 0;
+  }
+  if (c>=0) sheetLines[c].words.forEach(w=>w.el.classList.toggle('sung', t>=w.t));
+  const on = $('sheet').querySelectorAll('.chd.on');
+  on.forEach(e=>{ if (+e.dataset.k!==k) e.classList.remove('on'); });
+  if (k>=0) $('sheet').querySelectorAll('.chd[data-k="'+k+'"]').forEach(e=>e.classList.add('on'));
 }
 
 /* ===== Pista de acordes ===== */
@@ -427,7 +541,7 @@ function drawLane(){
   if (lane.width!==Math.round(w*dpr)){ lane.width=Math.round(w*dpr); lane.height=Math.round(h*dpr); }
   lctx.setTransform(dpr,0,0,dpr,0,0); lctx.clearRect(0,0,w,h);
   const live = mode==='mic'||mode==='demo', pps = 70, nowX = live ? w*0.78 : w*0.22;
-  const s = song(), nowT = mode==='idle' ? 0 : songT(), list = live ? raw : (s?s.segs:[]);
+  const s = song(), nowT = mode==='idle' ? 0 : live ? recT() : songT(), list = live ? raw : (s?s.segs:[]);
   lctx.font = '800 24px system-ui,sans-serif'; lctx.textBaseline='middle';
   for (const g of list){
     const end = g.t1===null ? nowT : g.t1, x1 = nowX+(g.t0-nowT)*pps, x2 = nowX+(end-nowT)*pps;
@@ -520,16 +634,22 @@ async function spPoll(){
 }
 /* Sem música a tocar: durante o acompanhamento, a posição fica parada onde estava, em vez de voltar ao início. */
 function spNone(){
+  if (mode==='mic' && rawBase==='track' && perf()-t0>25){ sp=null; stopAll(); spRender(); spNote('A música terminou, e os acordes ficaram guardados.'); return; }
   if (mode==='replay' && sp && liveSync()){ sp = Object.assign({}, sp, {progress: sp.playing ? sp.progress+(perf()-sp.at) : sp.progress, playing:false, at:perf()}); spRender(); }
   else { sp = null; spRender(); }
 }
 function spGot(info){
   sp = info; spRender();
   if (mode==='replay') setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar', true);
+  if (mode==='mic' && rawBase==='track'){
+    const same = info.id===pendingTrackId, late = perf()-t0>25;
+    const ended = same && ((!info.playing && info.dur>0 && info.progress>=info.dur-3) || (micProg>info.dur*0.9 && info.progress<micProg-5));
+    if (ended || (!same && late)){ stopAll(); spNote('A música terminou, e os acordes ficaram guardados.'); }
+    else if (same) micProg = Math.max(micProg, info.progress);
+  }
   if (mode==='mic' && info.playing && info.progress>0){
     if (pendingTrackId && pendingTrackId!==info.id){
-      if (perf()-t0>25){ lastTrackId = info.id; return; }
-      raw=[]; curIdx=-1; t0=perf(); tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
+      raw=[]; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
     }
     if (pendingTrackId!==info.id){
       const cur = song(); if (cur && cur.trackId && cur.trackId!==info.id){ lib.cur=null; shownId=null; }
@@ -537,7 +657,13 @@ function spGot(info){
       $('title').value=info.title; $('artist').value=info.artist;
       if (!$('lyrics').value.trim()) findLyrics(info.title, info.artist, info.dur);
     }
-    pendingAnchor = info.progress-(info.at-t0); pendingTrack = info.title; pendingTrackId = info.id; lastTrackId = info.id;
+    const a = info.progress-(info.at-t0);
+    if (rawBase==='listen'){ raw.forEach(g=>{ g.t0+=a; if (g.t1!==null) g.t1+=a; }); rawBase='track'; pendingAnchor=a; }
+    else if (Math.abs(a-pendingAnchor)>1.5){
+      const last = raw[raw.length-1]; if (last && last.t1===null) last.t1 = recT();
+      curIdx=-1; tracker.reset(); pendingAnchor=a;
+    } else pendingAnchor = 0.8*pendingAnchor+0.2*a;
+    pendingTrack = info.title; pendingTrackId = info.id; lastTrackId = info.id;
     return;
   }
   if (info.id===lastTrackId) return;
@@ -551,6 +677,7 @@ function spGot(info){
   renderAll();
   spNote(hit ? 'A música que está a tocar já foi aprendida, pelo que pode carregar em «Tocar com a música».' : 'A música que está a tocar ainda não foi aprendida. Carregue em «Ouvir e aprender a música» e recomece-a de imediato no Spotify.');
   if (!hit || !hit.lyrics) findLyrics(info.title, info.artist, info.dur);
+  if (hit && info.playing && hit.anchor!=null && hit.trackId===info.id) startPlay();
 }
 async function findLyrics(title, artist, dur){
   title = String(title||'').trim(); artist = String(artist||'').trim();
@@ -573,7 +700,7 @@ async function findLyrics(title, artist, dur){
   if (!text){ $('lyNote').textContent = 'Não foi encontrada letra para esta música na base de dados LRCLIB.'; return; }
   text = String(text).slice(0,20000); $('lyrics').value = text;
   const s = song(), n = parseLyrics(text).timed.length;
-  if (s && mode!=='mic' && mode!=='demo'){ s.lyrics = text; save(); if (mode==='idle'){ lyr = parseLyrics(text); showLyricIdle(); } else lyr = parseLyrics(text); }
+  if (s && mode!=='mic' && mode!=='demo'){ s.lyrics = text; save(); lyr = parseLyrics(text); buildSheet(); }
   $('lyNote').textContent = n ? 'Letra encontrada, com o tempo de cada linha.' : 'Letra encontrada, mas sem tempos, pelo que não acompanha a música.';
 }
 $('btnLyFind').onclick = () => findLyrics($('title').value, $('artist').value, sp && song() && song().trackId===sp.id ? sp.dur : 0);
@@ -597,9 +724,9 @@ async function ensureCtx(){
 }
 function beginSession(m){
   clearInterval(anaTimer); clearTimeout(demoTimer);
-  mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; tracker = new ChordTracker(4); wakeOn();
+  mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; rawBase='listen'; micProg=0; tracker = new ChordTracker(4); wakeOn();
   $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
-  showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('lyric').hidden=true;
+  showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
   $('stageNote').textContent='Durante a escuta os acordes aparecem a cinzento, e as cores dos trastes são atribuídas quando carregar em «Parar».';
   renderAll();
   anaTimer = setInterval(analyse, 100);
@@ -612,9 +739,10 @@ function analyse(){
   anaC.getFloatFrequencyData(specBuf);
   for (let i=0;i<specBuf.length;i++) if (!(specBuf[i]>-140)) specBuf[i]=-140;
   const r = specToChroma(specBuf, ctx.sampleRate, anaC.fftSize);
-  const idx = tracker.push(r.chroma, r.bass, levelDb>GATE_DB);
+  const paused = mode==='mic' && rawBase==='track' && sp && !sp.playing;
+  const idx = tracker.push(r.chroma, r.bass, levelDb>GATE_DB && !paused);
   if (idx!==curIdx){
-    const t = perf()-t0, last = raw[raw.length-1];
+    const t = recT(), last = raw[raw.length-1];
     if (last && last.t1===null) last.t1=t;
     if (idx>=0) raw.push({c:idx,t0:t,t1:null});
     curIdx=idx; showNow(idx,'A ouvir',false);
@@ -625,15 +753,17 @@ function stopAll(){
   if (micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
   if (srcNode){ try{srcNode.disconnect();}catch(e){} srcNode=null; }
   if (demoBus){ try{demoBus.disconnect();}catch(e){} demoBus=null; }
-  const wasLive = mode==='mic'||mode==='demo', end = perf()-t0;
+  const wasLive = mode==='mic'||mode==='demo', end = recT();
   if (wasLive){
     const last = raw[raw.length-1]; if (last && last.t1===null) last.t1=end;
-    const demo = mode==='demo', fin = (demo && !demoDone) ? null : finalizeSong(raw);
+    const demo = mode==='demo', trk = !demo && rawBase==='track';
+    const cur = demo ? lib.songs.find(x=>x.id==='demo') : (song() || (trk && lib.songs.find(x=>x.trackId && x.trackId===pendingTrackId)) || null);
+    const prior = trk && cur && cur.anchor===0 && cur.trackId===pendingTrackId ? cur.segs : null;
+    const fin = (demo && !demoDone) ? null : finalizeSong(raw, prior);
     if (fin){
-      const cur = demo ? lib.songs.find(x=>x.id==='demo') : song();
       const s = cur || {id: demo?'demo':'m'+Date.now().toString(36), title:'', artist:'', lyrics: demo?'':$('lyrics').value.slice(0,20000)};
       s.title = demo ? 'Demonstração' : $('title').value.trim().slice(0,120); s.artist = demo ? '' : $('artist').value.trim().slice(0,120);
-      s.segs = fin.segs; s.assign = fin.assign; s.anchor = demo ? null : pendingAnchor; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
+      s.segs = fin.segs; s.assign = fin.assign; s.key = fin.key; s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
       if (!cur) lib.songs.push(s);
       lib.cur = s.id; shownId=null; save();
     } else if (mode==='mic') setMsg('Não foram detetados acordes suficientes para guardar a música. Aproxime o altifalante do microfone, aumente o volume e tente de novo.');
@@ -653,7 +783,7 @@ async function startMic(){
     micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     await ensureCtx();
     srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT);
-    beginSession('mic'); setStatus('A ouvir',true);
+    beginSession('mic'); setStatus('A ouvir',true); if (tok) spPoll();
   }catch(e){
     if (micStream) micStream.getTracks().forEach(t=>t.stop());
     micStream=null;
@@ -706,10 +836,7 @@ function playStep(){
   }
   if (k<0){ const left = -(s.anchor||0)-t; $('nowLbl').textContent = left>0.05 ? `Comece a música em ${Math.ceil(left)}` : 'Prepare este acorde'; $('nextFill').style.width='0'; }
   else if (nxt) $('nextFill').style.width = Math.max(0,Math.min(100,100*(t-g[k].t0)/Math.max(0.2,nxt.t0-g[k].t0)))+'%';
-  if (lyr.timed.length){
-    const tt = t+(s.anchor||0)-(liveSync()?nudge:0); let j=-1; for (let i=0;i<lyr.timed.length;i++) if (tt>=lyr.timed[i].t) j=i;
-    $('lyCur').textContent = j>=0 ? lyr.timed[j].text : ''; $('lyNxt').textContent = lyr.timed[j+1] ? lyr.timed[j+1].text : '';
-  }
+  updateSheet(t-(liveSync()?nudge:0), k);
 }
 function frame(){ try{ if (mode==='replay') playStep(); drawLane(); }catch(e){ if (mode==='replay') stopAll(); } requestAnimationFrame(frame); }
 
@@ -731,7 +858,7 @@ $('btnDel').onclick = () => {
 ['title','artist'].forEach(id => $(id).onchange = () => { const s=song(); if (s && mode==='idle'){ s[id]=$(id).value.trim().slice(0,120); save(); renderLib(); } });
 $('btnLySave').onclick = () => {
   const s = song(); if (!s){ $('lyNote').textContent='A letra só pode ser guardada depois de a música ter sido aprendida.'; return; }
-  s.lyrics = $('lyrics').value.slice(0,20000); save(); lyr = parseLyrics(s.lyrics); showLyricIdle();
+  s.lyrics = $('lyrics').value.slice(0,20000); save(); lyr = parseLyrics(s.lyrics); buildSheet();
   $('lyNote').textContent = lyr.timed.length ? (lyr.timed.length===1 ? 'Letra guardada: 1 linha com tempo.' : `Letra guardada: ${lyr.timed.length} linhas com tempo.`) : lyr.plain.length ? 'Letra guardada sem tempos, pelo que não acompanha a música.' : 'Letra removida.';
 };
 /* ===== Arranque ===== */
