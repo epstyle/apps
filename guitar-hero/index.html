@@ -329,8 +329,8 @@ function assignFrets(used, key){
   return a;
 }
 /* Limpa a sequência ouvida, junta-a ao que já estava aprendido e distribui os acordes pelos trastes. */
-function finalizeSong(raw, prior){
-  const LAG = 1.0, MIN = 0.45;
+function finalizeSong(raw, prior, lag){
+  const LAG = lag===undefined ? 1.0 : lag, MIN = lag===0 ? 0.2 : 0.45;
   let list = (prior||[]).map(g=>({c:g.c,t0:g.t0,t1:g.t1}));
   /* Tudo o que a nova escuta cobriu substitui o que lá estava, mesmo onde só ouviu fragmentos curtos. */
   const cover = [];
@@ -439,6 +439,50 @@ function alignBeats(segs, g){
   return {ok:true, segs:res.filter(s=>s.t1-s.t0>0.05), beat0:g.beat0+bo*per};
 }
 
+/* Decide o acorde de cada tempo da música, a partir do som médio desse tempo, preferindo os acordes do tom
+   e as mudanças no primeiro tempo do compasso. Devolve os segmentos e o primeiro tempo do compasso. */
+function decodeBeats(F, g, key){
+  const per = g.period, LAGC = 0.3;
+  let tmin=Infinity, tmax=-Infinity; F.forEach(f=>{ const t=f.t-LAGC; if (t<tmin) tmin=t; if (t>tmax) tmax=t; });
+  const i0 = Math.floor((tmin-g.beat0)/per), nb = Math.floor((tmax-g.beat0)/per)-i0+1;
+  if (!(nb>=16) || nb>4000) return null;
+  const C = [], B = [], cnt = new Uint16Array(nb);
+  for (let i=0;i<nb;i++){ C.push(new Float32Array(12)); B.push(new Float32Array(12)); }
+  F.forEach(f=>{ const i = Math.floor((f.t-LAGC-g.beat0)/per)-i0; if (i<0 || i>=nb) return; for (let k=0;k<12;k++){ C[i][k]+=f.c[k]; B[i][k]+=f.b[k]; } cnt[i]++; });
+  const deg = degreesOf(key), E = [];
+  for (let i=0;i<nb;i++){
+    if (!cnt[i]){ E.push(null); continue; }
+    const sc = matchChord(C[i],B[i]).scores, e = new Float32Array(24);
+    for (let c=0;c<24;c++) e[c] = sc[c]-(deg.includes(c) ? 0 : 0.06);
+    E.push(e);
+  }
+  let best=null;
+  for (let o=0;o<4;o++){
+    let dp = new Float32Array(24); const back = [];
+    for (let i=0;i<nb;i++){
+      const m = ((i-o)%4+4)%4, pen = m===0 ? 0.03 : m===2 ? 0.08 : 0.15, nd = new Float32Array(24), bk = new Int8Array(24);
+      let bj=0; for (let j=1;j<24;j++) if (dp[j]>dp[bj]) bj=j;
+      for (let c=0;c<24;c++){
+        if (!E[i] || i===0){ nd[c]=dp[c]+(E[i]?E[i][c]:0); bk[c]=c; continue; }
+        if (dp[c] >= dp[bj]-pen){ nd[c]=dp[c]+E[i][c]; bk[c]=c; } else { nd[c]=dp[bj]-pen+E[i][c]; bk[c]=bj; }
+      }
+      dp=nd; back.push(bk);
+    }
+    let end=0; for (let j=1;j<24;j++) if (dp[j]>dp[end]) end=j;
+    if (!best || dp[end]>best.score){
+      const lab = new Int8Array(nb); let c=end; for (let i=nb-1;i>=0;i--){ lab[i]=c; c=back[i][c]; }
+      best = {score:dp[end], lab, o};
+    }
+  }
+  const segs = []; let run=null;
+  for (let i=0;i<nb;i++){
+    const t = g.beat0+(i0+i)*per;
+    if (!cnt[i]){ if (run && i>0 && !cnt[i-1]){ run=null; } else if (run) run.t1=t+per; continue; }
+    if (run && run.c===best.lab[i]) run.t1=t+per; else { run={c:best.lab[i], t0:Math.max(0,t), t1:t+per}; segs.push(run); }
+  }
+  return {segs, beat0:g.beat0+(i0+best.o)*per};
+}
+
 /* Lê uma letra com tempos no formato [mm:ss.cc]. */
 function parseLyrics(txt){
   const timed = [], plain = [];
@@ -451,7 +495,7 @@ function parseLyrics(txt){
   return {timed, plain};
 }
 
-if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats};
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats,decodeBeats};
 </script>
 
 <script>
@@ -468,7 +512,7 @@ let lib = {songs:[], cur:null};
 let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
 let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
 let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
-let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, micDur=0, lastPlaying=false, fluxT=[], fluxV=[], fluxBuf=null, prevMag=null, fluxTimer=0, lastSlot=-1, shownPat='', sheetLines=[], sheetCur=-2;
+let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, micDur=0, lastPlaying=false, fluxT=[], fluxV=[], frames=[], fluxBuf=null, prevMag=null, fluxTimer=0, lastSlot=-1, shownPat='', sheetLines=[], sheetCur=-2;
 const KEY_PT = ['Dó','Dó sustenido','Ré','Mi bemol','Mi','Fá','Fá sustenido','Sol','Lá bemol','Lá','Si bemol','Si'];
 const recT = () => perf()-t0+(rawBase==='track' && pendingAnchor!=null ? pendingAnchor : 0);
 const PATTERNS = {simple:'D-D-D-D-', universal:'D-DU-UDU', folk:'D-DUD-DU', full:'DUDUDUDU'};
@@ -789,7 +833,7 @@ function spGot(info){
   }
   if (mode==='mic' && info.playing && info.progress>0){
     if (pendingTrackId && pendingTrackId!==info.id){
-      raw=[]; fluxT=[]; fluxV=[]; prevMag=null; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
+      raw=[]; fluxT=[]; fluxV=[]; frames=[]; prevMag=null; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
     }
     if (pendingTrackId!==info.id){
       const cur = song(); if (cur && cur.trackId && cur.trackId!==info.id){ lib.cur=null; shownId=null; }
@@ -798,7 +842,7 @@ function spGot(info){
       if (!$('lyrics').value.trim()) findLyrics(info.title, info.artist, info.dur);
     }
     const a = info.progress-(info.at-t0);
-    if (rawBase==='listen'){ raw.forEach(g=>{ g.t0+=a; if (g.t1!==null) g.t1+=a; }); for (let i=0;i<fluxT.length;i++) fluxT[i]+=a; rawBase='track'; pendingAnchor=a; }
+    if (rawBase==='listen'){ raw.forEach(g=>{ g.t0+=a; if (g.t1!==null) g.t1+=a; }); for (let i=0;i<fluxT.length;i++) fluxT[i]+=a; frames.forEach(f=>{ f.t+=a; }); rawBase='track'; pendingAnchor=a; }
     else if (Math.abs(a-pendingAnchor)>1.5){
       const last = raw[raw.length-1]; if (last && last.t1===null) last.t1 = recT();
       curIdx=-1; tracker.reset(); pendingAnchor=a;
@@ -870,7 +914,7 @@ async function ensureCtx(){
 }
 function beginSession(m){
   clearInterval(anaTimer); clearInterval(fluxTimer); clearTimeout(demoTimer);
-  fluxT=[]; fluxV=[]; prevMag=null;
+  fluxT=[]; fluxV=[]; frames=[]; prevMag=null;
   mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; rawBase='listen'; micProg=0; micDur=0; tracker = new ChordTracker(4); wakeOn();
   $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
   showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
@@ -898,6 +942,10 @@ function analyse(){
   const r = specToChroma(specBuf, ctx.sampleRate, anaC.fftSize);
   /* Com o Spotify ligado, só conta o som captado enquanto a música está mesmo a tocar. */
   const paused = mode==='mic' && tok && (!sp || !sp.playing);
+  if (levelDb>GATE_DB && !paused && frames.length<6000){
+    let mc=0, mb=0; for (let k=0;k<12;k++){ if (r.chroma[k]>mc) mc=r.chroma[k]; if (r.bass[k]>mb) mb=r.bass[k]; }
+    if (mc>0){ const c = new Float32Array(12), b = new Float32Array(12); for (let k=0;k<12;k++){ c[k]=r.chroma[k]/mc; b[k]=mb ? r.bass[k]/mb : 0; } frames.push({t:recT(), c, b}); }
+  }
   const idx = tracker.push(r.chroma, r.bass, levelDb>GATE_DB && !paused);
   if (idx!==curIdx){
     const t = recT(), last = raw[raw.length-1];
@@ -918,16 +966,20 @@ function stopAll(){
     const demo = mode==='demo', trk = !demo && rawBase==='track';
     const cur = demo ? lib.songs.find(x=>x.id==='demo') : (song() || (trk && lib.songs.find(x=>x.trackId && x.trackId===pendingTrackId)) || null);
     const prior = trk && cur && cur.anchor===0 && cur.trackId===pendingTrackId ? cur.segs : null;
-    const fin = (demo && !demoDone) ? null : finalizeSong(raw, prior);
+    let fin = (demo && !demoDone) ? null : finalizeSong(raw, prior);
+    const grid = fin ? beatGrid(fluxT, fluxV) : null; let bar0 = null;
+    if (fin && grid && grid.conf>=1.8 && frames.length>=100){
+      /* Com um andamento fiável, o acorde é decidido tempo a tempo, o que dá mudanças em cima do tempo e menos falhas. */
+      let dec = null; try{ dec = decodeBeats(frames, grid, fin.key); }catch(e){}
+      const f2 = dec && dec.segs.length>=2 ? finalizeSong(dec.segs, prior, 0) : null;
+      if (f2){ fin = f2; bar0 = dec.beat0; }
+    }
     if (fin){
       const s = cur || {id: demo?'demo':'m'+Date.now().toString(36), title:'', artist:'', lyrics: demo?'':$('lyrics').value.slice(0,20000)};
       s.title = demo ? 'Demonstração' : $('title').value.trim().slice(0,120); s.artist = demo ? '' : $('artist').value.trim().slice(0,120);
       const keep = cur && cur.key===fin.key && fin.used.every(c=>cur.assign.includes(c));
-      const grid = beatGrid(fluxT, fluxV);
       if (grid){
-        s.bpm = Math.round(grid.bpm*10)/10; s.beatOk = false;
-        const al = grid.conf>=1.8 ? alignBeats(fin.segs, grid) : {ok:false};
-        if (al.ok && al.segs.length>=2){ fin.segs = al.segs; s.beat0 = al.beat0; s.beatOk = true; }
+        s.bpm = Math.round(grid.bpm*100)/100; s.beatOk = grid.conf>=1.8; s.beat0 = bar0!=null ? bar0 : grid.beat0;
       }
       if (trk && micDur>0) s.dur = micDur;
       s.segs = fin.segs; if (!keep) s.assign = fin.assign; s.key = fin.key; s.minor = fin.minor; if (!demo && !s.lyrics) s.lyrics = $('lyrics').value.slice(0,20000); s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
