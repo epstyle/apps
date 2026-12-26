@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<!--
+  Guitar Hero by EP Style. Página única, sem bibliotecas externas.
+  Ligações de rede permitidas, e a razão de cada uma:
+    https://lrclib.net            envia o título, o artista e a duração da música, para obter a letra com tempos
+    https://api.spotify.com       lê a música que está a tocar e a posição em que vai
+    https://accounts.spotify.com  autoriza a ligação à conta Spotify (a palavra-passe é escrita no site do Spotify, nunca aqui)
+  O som do microfone é analisado no navegador e não é gravado nem enviado.
+  A autorização do Spotify fica guardada apenas enquanto o separador estiver aberto, e é visível às outras páginas do mesmo endereço (epstyle.github.io).
+-->
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://lrclib.net https://api.spotify.com https://accounts.spotify.com; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar Hero by EP Style</title>
+<style>
+:root{
+  --bg:#16121b; --panel:#211a29; --panel2:#2a2233; --line:#3d3349;
+  --text:#f4efe7; --muted:#ab9fb6; --accent:#ffb23a; --accent-ink:#2a1a00; --ok:#5fd38d; --warn:#ff8a65;
+  --t1:#0b7d50; --t2:#2f55e6; --t3:#c8421f; --t4:#7d3bd0; --t5:#3cc4e8; --t6:#f3d22b; --t7:#f562c4;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 14px 44px;display:flex;flex-direction:column;gap:14px}
+h1{font-weight:800;font-size:1.55rem;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--accent)} h1 sup{font-size:.8rem;color:var(--accent)}
+h2{font-weight:600;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.lead,.note{color:var(--muted);margin:4px 0 0;max-width:70ch}
+.note{font-size:.9rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+button,select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 13px}
+button{cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.stop{background:var(--warn);border-color:var(--warn);color:#2a0d00;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.small{padding:8px 12px;font-size:.9rem}
+.btnlink{display:inline-block;background:#1db954;color:#04210f;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px}
+[hidden]{display:none!important}
+.status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.status.live{color:var(--text);border-color:var(--ok)} .status.live i{background:var(--ok);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.meter{width:90px;height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.meter b{display:block;height:100%;width:0;background:var(--ok)}
+.msg{padding:11px 14px;border-radius:10px;background:#3a2020;border:1px solid var(--warn);display:none}
+.msg.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="row between">
+    <div>
+      <h1>Guitar Hero <span>by EP Style</span><sup>™</sup></h1>
+      <p class="lead">A aplicação ouve a música uma vez, aprende os acordes e depois mostra cada um na cor do traste em que deve ser tocado.</p>
+    </div>
+    <div class="row">
+      <span class="status" id="status" role="status"><i></i><span id="statusTxt">Parado</span></span>
+      <div class="meter" role="img" aria-label="Volume captado pelo microfone" title="Volume captado pelo microfone"><b id="meter"></b></div>
+    </div>
+  </header>
+  <div class="msg" id="msg" role="alert"></div>
+  <noscript><div class="msg show">Esta aplicação precisa de JavaScript ativo no navegador para funcionar.</div></noscript>
+
+  <style>
+  .songgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:.85rem;color:var(--muted)}
+  .field input,.field select{width:100%}
+  </style>
+  <section class="panel">
+    <h2>Música</h2>
+    <div class="songgrid">
+      <div class="field"><label for="libSel">Músicas já aprendidas</label><select id="libSel"></select></div>
+      <div class="field"><label for="title">Título</label><input id="title" maxlength="120" autocomplete="off"></div>
+      <div class="field"><label for="artist">Artista</label><input id="artist" maxlength="120" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnNew" class="small">Nova música</button>
+      <button id="btnDel" class="small" hidden>Apagar esta música</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Spotify</h2>
+    <p class="note" id="spNow" style="margin:0 0 10px">A ligação ao Spotify ainda não foi estabelecida.</p>
+    <div class="row">
+      <a id="spLogin" class="btnlink" rel="noopener noreferrer" hidden>Ligar ao Spotify</a>
+      <button id="spOut" class="small" hidden>Desligar do Spotify</button>
+    </div>
+    <p class="note" id="spotifyNote"></p>
+    <details style="margin-top:10px">
+      <summary class="note" style="cursor:pointer">Configuração da ligação (só é necessária uma vez)</summary>
+      <ol class="note" style="padding-left:20px">
+        <li>Em developer.spotify.com, inicie sessão com a sua conta Spotify, abra o painel («Dashboard») e crie uma aplicação, escolhendo «Web API».</li>
+        <li>No campo «Redirect URI» dessa aplicação, escreva exatamente este endereço: <b id="spRedirect" style="color:var(--text);word-break:break-all"></b></li>
+        <li>Copie o «Client ID» que o Spotify lhe mostrar, cole-o no campo abaixo e carregue em «Guardar».</li>
+      </ol>
+      <div class="row">
+        <input id="spCid" maxlength="64" autocomplete="off" placeholder="Client ID da aplicação Spotify" aria-label="Client ID da aplicação Spotify" style="flex:1;min-width:220px">
+        <button id="spSave" class="small">Guardar</button>
+      </div>
+    </details>
+  </section>
+
+  <style>
+  .stage{display:flex;flex-direction:column;gap:14px}
+  .lyric{min-height:3.4em;text-align:center}
+  .lyric .cur{font-size:clamp(1.2rem,4.2vw,1.9rem);font-weight:700}
+  .lyric .nxt{color:var(--muted);font-size:1rem}
+  .nowrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
+  .box{border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;min-height:150px;position:relative;overflow:hidden;background:var(--panel2);color:var(--text);border:2px solid transparent}
+  .box .eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.85;position:relative}
+  .box .name{font-weight:800;line-height:1;letter-spacing:-.03em;position:relative}
+  .box.big .name{font-size:clamp(4rem,15vw,7.5rem)}
+  .box.next .name{font-size:clamp(2.6rem,9vw,4.4rem)}
+  .box .where{font-weight:600;position:relative}
+  .box.big.on{border-color:#fff;animation:glow 1s infinite}
+  @keyframes glow{50%{border-color:rgba(255,255,255,.25)}}
+  .box .fill{position:absolute;left:0;bottom:0;height:10px;width:0;background:currentColor;opacity:.85}
+  .count{font-size:clamp(3rem,12vw,6rem);font-weight:800;color:var(--accent);line-height:1}
+  canvas#lane{width:100%;height:84px;display:block;border-radius:12px;background:var(--panel2)}
+  .frets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .fret{border-radius:12px;padding:8px 2px 6px;text-align:center;border:3px solid transparent;position:relative;min-width:0}
+  .fret b{display:block;font-size:clamp(1rem,4.4vw,1.7rem);font-weight:800;line-height:1.1}
+  .fret small{font-size:.72rem;font-weight:600;opacity:.9}
+  .fret.cur{border-color:#fff;transform:translateY(-4px) scale(1.06);animation:glow .8s infinite}
+  .fret.cur{box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  .fret.nx::before{content:"▼";position:absolute;top:-17px;left:50%;transform:translateX(-50%);color:var(--text);font-size:.8rem}
+  .c1{background:var(--t1);color:#fff}.c2{background:var(--t2);color:#fff}.c3{background:var(--t3);color:#fff}.c4{background:var(--t4);color:#fff}
+  .c5{background:var(--t5);color:#06222b}.c6{background:var(--t6);color:#2b2400}.c7{background:var(--t7);color:#33072a}
+  @media (max-width:560px){.nowrow{grid-template-columns:1fr}.box{min-height:120px}}
+  </style>
+  <section class="panel stage" aria-live="off">
+    <div class="lyric" id="lyric" hidden><div class="cur" id="lyCur"></div><div class="nxt" id="lyNxt"></div></div>
+    <div class="nowrow">
+      <div class="box big" id="boxNow">
+        <span class="eyebrow" id="nowLbl">Acorde atual</span>
+        <span class="name" id="nowName">…</span>
+        <span class="where" id="nowWhere"></span>
+      </div>
+      <div class="box next" id="boxNext">
+        <i class="fill" id="nextFill"></i>
+        <span class="eyebrow">A seguir</span>
+        <span class="name" id="nextName">…</span>
+        <span class="where" id="nextWhere"></span>
+      </div>
+    </div>
+    <canvas id="lane" height="84" aria-hidden="true"></canvas>
+    <div>
+      <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
+      <div class="frets" id="frets"></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
+      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
+      <button id="btnDemo">Experimentar sem microfone</button>
+      <button class="small" id="btnEarlier" hidden>Adiantar 0,25 s</button>
+      <button class="small" id="btnLater" hidden>Atrasar 0,25 s</button>
+    </div>
+    <p class="note" id="stageNote"></p>
+  </section>
+
+  <style>
+  .assign{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+  .asg{border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .asg span{font-weight:700;font-size:.85rem}
+  .asg select{width:100%;background:rgba(0,0,0,.35);color:#fff;border-color:rgba(255,255,255,.35)}
+  </style>
+  <section class="panel">
+    <h2>Acordes a configurar na guitarra</h2>
+    <p class="note" style="margin:0 0 12px">Na aplicação da Aeroband, em Free Play, abra o Easy Chord e atribua a cada traste o acorde indicado abaixo, para que a cor do ecrã corresponda ao som do traste. A distribuição é proposta automaticamente depois de a música ser aprendida, e pode alterá-la aqui se preferir outra.</p>
+    <div class="assign" id="assign"></div>
+    <p class="note" id="assignNote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Letra (opcional)</h2>
+    <p class="note" style="margin:0 0 10px">A letra é procurada automaticamente na base de dados aberta LRCLIB, a partir do título e do artista. Quando a letra traz o tempo de cada linha, acompanha a música, ao passo que, sem tempos, fica apenas visível para consulta. Também pode colar aqui uma letra sua.</p>
+    <textarea id="lyrics" rows="5" style="width:100%" maxlength="20000" placeholder="[00:12.50] Primeira linha da letra"></textarea>
+    <div class="row" style="margin-top:8px"><button class="small" id="btnLyFind">Procurar a letra</button><button class="small" id="btnLySave">Guardar a letra nesta música</button><span class="note" id="lyNote" style="margin:0"></span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Como usar</h2>
+    <ol class="note" style="padding-left:20px;margin:0">
+      <li>Abra esta página no Chrome do tablet ou do computador e, na secção «Spotify», faça a ligação à sua conta.</li>
+      <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify do telemóvel, com o altifalante perto do aparelho que está a ouvir. No fim da música, carregue em «Parar».</li>
+      <li>Configure o Easy Chord da guitarra com os acordes que aparecem na secção «Acordes a configurar na guitarra».</li>
+      <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
+    </ol>
+    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Esta página só comunica com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
+  </section>
+  <footer class="row between note" style="border-top:1px solid var(--line);padding-top:12px;max-width:none">
+    <span><b style="color:var(--text)">EP <span style="color:var(--accent)">Style</span>™</b> &nbsp;© 2026 EP Style. Todos os direitos reservados.</span>
+    <span>Guitar Hero by EP Style™</span>
+  </footer>
+</div>
+
+<script id="core">
+/* ===== Núcleo de análise, sem dependência da página ===== */
+const CHORD_LABEL = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B','Cm','C#m','Dm','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm'];
+
+function specToChroma(db, sampleRate, fftSize){
+  const binHz = sampleRate/fftSize, N = 60, e = new Float32Array(N);
+  let mx = -Infinity;
+  for (let k=0;k<N;k++){
+    const f = 440*Math.pow(2,(36+k-69)/12);
+    const lo = Math.max(1, Math.round(f*0.9772/binHz)), hi = Math.min(db.length-1, Math.round(f*1.0234/binHz));
+    let m = -140;
+    for (let b=lo;b<=hi;b++){ const v = db[b]; if (v>m) m=v; }
+    e[k]=m; if (m>mx) mx=m;
+  }
+  const sorted = [];
+  for (let k=0;k<N;k++){ e[k] = Math.sqrt(Math.pow(10,(e[k]-mx)/20)); sorted.push(e[k]); }
+  sorted.sort((a,b)=>a-b);
+  const floor = sorted[N>>1];
+  const chroma = new Float32Array(12), bass = new Float32Array(12);
+  for (let k=0;k<N;k++){
+    const v = Math.max(0, e[k]-floor); if (!v) continue;
+    const midi = 36+k, pc = midi%12;
+    const w = Math.exp(-0.5*Math.pow((midi-57)/16,2));
+    chroma[pc] += v*w;
+    if (midi<=55) bass[pc] += v;
+  }
+  return {chroma, bass};
+}
+
+function matchChord(chroma, bass){
+  let norm=0, bmax=0;
+  for (let i=0;i<12;i++){ norm += chroma[i]*chroma[i]; if (bass[i]>bmax) bmax=bass[i]; }
+  norm = Math.sqrt(norm) || 1;
+  const scores = new Float32Array(24); let best=0;
+  const tn = Math.sqrt(1+0.81+1);
+  for (let r=0;r<12;r++){
+    const b = bmax ? 0.10*bass[r]/bmax : 0;
+    scores[r]    = (chroma[r] + 0.9*chroma[(r+4)%12] + chroma[(r+7)%12])/(norm*tn) + b;
+    scores[12+r] = (chroma[r] + 0.9*chroma[(r+3)%12] + chroma[(r+7)%12])/(norm*tn) + b;
+  }
+  for (let i=1;i<24;i++) if (scores[i]>scores[best]) best=i;
+  return {idx:best, score:scores[best], scores};
+}
+
+class ChordTracker{
+  constructor(hold){ this.hold=hold; this.reset(); }
+  reset(){ this.c=new Float32Array(12); this.b=new Float32Array(12); this.cur=-1; this.cand=-1; this.count=0; this.quiet=0; }
+  push(chroma, bass, loud){
+    if (!loud){ if (++this.quiet>15){ this.reset(); } return this.cur; }
+    this.quiet=0;
+    for (let i=0;i<12;i++){ this.c[i]+=0.3*(chroma[i]-this.c[i]); this.b[i]+=0.3*(bass[i]-this.b[i]); }
+    const m = matchChord(this.c,this.b);
+    if (m.score<0.62 || m.idx===this.cur){ this.cand=-1; this.count=0; return this.cur; }
+    if (this.cur>=0 && m.scores[this.cur] > m.score-0.04){ this.cand=-1; this.count=0; return this.cur; }
+    if (m.idx===this.cand) this.count++; else { this.cand=m.idx; this.count=1; }
+    if (this.count>=this.hold){ this.cur=this.cand; this.cand=-1; this.count=0; }
+    return this.cur;
+  }
+}
+
+/* Limpa a sequência ouvida: fica com um máximo de sete acordes e distribui-os pelos trastes. */
+function finalizeSong(raw){
+  let segs = raw.filter(g=>g.t1-g.t0>=0.4).map(g=>({c:g.c,t0:Math.max(0,g.t0-0.5),t1:Math.max(0.1,g.t1-0.5)}));
+  if (!segs.length) return null;
+  const dur = {}; let total=0;
+  segs.forEach(g=>{ dur[g.c]=(dur[g.c]||0)+(g.t1-g.t0); total+=g.t1-g.t0; });
+  const ranked = Object.keys(dur).map(Number).sort((a,b)=>dur[b]-dur[a]);
+  const top = ranked.filter((c,i)=> i<7 && (i<2 || dur[c]/total>=0.03));
+  const out = [];
+  for (const g of segs){
+    const last = out[out.length-1];
+    if (!top.includes(g.c)){ if (last) last.t1=g.t1; continue; }
+    if (last && last.c===g.c && g.t0-last.t1<0.6) last.t1=g.t1;
+    else { if (last && g.t0-last.t1<0.6) last.t1=g.t0; out.push({c:g.c,t0:g.t0,t1:g.t1}); }
+  }
+  if (!out.length || (out.length<2 && out[0].t1-out[0].t0<5)) return null;
+  const tonic = top[0]%12;
+  const order = top.slice().sort((a,b)=>(((a%12-tonic+12)%12)-((b%12-tonic+12)%12)) || (a-b));
+  const assign = [-1,-1,-1,-1,-1,-1,-1];
+  order.forEach((c,i)=>assign[i]=c);
+  return {segs:out, assign};
+}
+
+/* Lê uma letra com tempos no formato [mm:ss.cc]. */
+function parseLyrics(txt){
+  const timed = [], plain = [];
+  String(txt||'').split(/\r?\n/).forEach(line=>{
+    const m = line.match(/^\s*\[(\d{1,3}):(\d{1,2}(?:[.,]\d{1,3})?)\]\s*(.*)$/);
+    if (m){ timed.push({t:(+m[1])*60+parseFloat(m[2].replace(',','.')), text:m[3].trim()}); }
+    else if (line.trim() && !/^\s*\[[a-z]+:/i.test(line)) plain.push(line.trim());
+  });
+  timed.sort((a,b)=>a.t-b.t);
+  return {timed, plain};
+}
+
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const FRET_HEX = ['#0b7d50','#2f55e6','#c8421f','#7d3bd0','#3cc4e8','#f3d22b','#f562c4'];
+const FRET_INK = ['#fff','#fff','#fff','#fff','#06222b','#2b2400','#33072a'];
+const FRET_PT  = ['verde','azul','laranja','roxo','azul-claro','amarelo','rosa'];
+const OPEN_MIDI = [40,45,50,55,59,64];
+const DEMO_SHAPES = {7:[3,2,0,0,0,3], 2:[-1,-1,0,2,3,2], 16:[0,2,2,0,0,0], 0:[-1,3,2,0,1,0]};
+const GATE_DB = -62, STORE = 'guitar-hero-ep-style';
+const perf = () => performance.now()/1000;
+
+let lib = {songs:[], cur:null};
+let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
+let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
+let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
+let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0;
+
+/* ===== Guardar e ler ===== */
+const okInt = (v,lo,hi) => Number.isInteger(v) && v>=lo && v<=hi;
+function validSong(s){
+  return s && typeof s.id==='string' && Array.isArray(s.segs) && s.segs.length>=1 && Array.isArray(s.assign) && s.assign.length===7
+    && s.segs.every(g=>g && okInt(g.c,0,23) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0)
+    && s.assign.every(c=>okInt(c,-1,23));
+}
+try{
+  const s = JSON.parse(localStorage.getItem(STORE)||'null');
+  if (s && Array.isArray(s.songs)){
+    lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0}));
+    lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
+  }
+}catch(e){}
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ setMsg('Não foi possível guardar neste navegador, pelo que as alterações se perdem ao fechar a página.'); } }
+let wake=null;
+async function wakeOn(){ try{ if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+function wakeOff(){ try{ if (wake) wake.release(); }catch(e){} wake=null; }
+document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='visible' && mode!=='idle') wakeOn(); });
+const song = () => lib.songs.find(s=>s.id===lib.cur) || null;
+const liveSync = () => { const s = song(); return !!(tok && sp && s && s.anchor!=null && s.trackId && sp.id===s.trackId); };
+function songT(){ const s = song(); if (mode==='replay' && liveSync()) return (sp.playing ? sp.progress+(perf()-sp.at) : sp.progress)-s.anchor+nudge; return perf()-t0; }
+const fretOf = c => { const s = song(); return s ? s.assign.indexOf(c) : -1; };
+
+/* ===== Apresentação ===== */
+function setStatus(txt, live){ $('statusTxt').textContent=txt; $('status').classList.toggle('live',!!live); }
+function setMsg(t){ $('msg').textContent=t||''; $('msg').classList.toggle('show',!!t); }
+function paintBox(box, nameEl, whereEl, c){
+  const f = c<0 ? -1 : fretOf(c);
+  nameEl.textContent = c<0 ? '…' : CHORD_LABEL[c];
+  box.style.background = f>=0 ? FRET_HEX[f] : '';
+  box.style.color = f>=0 ? FRET_INK[f] : '';
+  whereEl.textContent = c<0 ? '' : f>=0 ? `${f+1}.º traste, ${FRET_PT[f]}` : (mode==='mic'||mode==='demo') ? 'A cor é atribuída no fim da escuta' : 'Sem traste atribuído';
+}
+function showNow(c, label, on){ $('nowLbl').textContent=label; paintBox($('boxNow'),$('nowName'),$('nowWhere'),c); $('boxNow').classList.toggle('on',!!on); }
+function showNext(c){ paintBox($('boxNext'),$('nextName'),$('nextWhere'),c); if (c<0) $('nextFill').style.width='0'; }
+function markFrets(curC, nextC){
+  const fc = curC<0?-1:fretOf(curC), fn = nextC<0?-1:fretOf(nextC);
+  [...$('frets').children].forEach((el,i)=>{ el.classList.toggle('cur',i===fc); el.classList.toggle('nx',i===fn && fn!==fc); });
+}
+function renderFrets(){
+  const s = song(), box = $('frets'); box.textContent='';
+  for (let i=0;i<7;i++){
+    const d = document.createElement('div'); d.className='fret c'+(i+1);
+    const b = document.createElement('b'); b.textContent = s && s.assign[i]>=0 ? CHORD_LABEL[s.assign[i]] : '·';
+    const sm = document.createElement('small'); sm.textContent = (i+1)+'.º';
+    d.append(b,sm); box.append(d);
+  }
+}
+function renderAssign(){
+  const s = song(), box = $('assign'); box.textContent='';
+  for (let i=0;i<7;i++){
+    const d = document.createElement('div'); d.className='asg c'+(i+1);
+    const sp = document.createElement('span'); sp.textContent = `${i+1}.º traste, ${FRET_PT[i]}`;
+    const sel = document.createElement('select'); sel.setAttribute('aria-label',`Acorde do ${i+1}.º traste`);
+    const o0 = document.createElement('option'); o0.value='-1'; o0.textContent='Nenhum'; sel.append(o0);
+    CHORD_LABEL.forEach((n,c)=>{ const o=document.createElement('option'); o.value=c; o.textContent=n; sel.append(o); });
+    sel.value = s ? String(s.assign[i]) : '-1'; sel.disabled = !s || mode!=='idle';
+    sel.onchange = () => { const v=+sel.value, cur=song(); if (!cur) return;
+      if (v>=0){ const j=cur.assign.indexOf(v); if (j>=0 && j!==i) cur.assign[j]=-1; }
+      cur.assign[i]=v; save(); renderAll(); };
+    d.append(sp,sel); box.append(d);
+  }
+  let note = 'Ainda não há música aprendida, por isso os trastes estão por atribuir.';
+  if (s){
+    const used = new Set(s.segs.map(g=>g.c)), miss = [...used].filter(c=>!s.assign.includes(c)).map(c=>CHORD_LABEL[c]);
+    note = miss.length ? `Há acordes desta música sem traste atribuído (${miss.join(', ')}), que aparecerão a cinzento.` : 'Todos os acordes desta música têm um traste atribuído.';
+  }
+  $('assignNote').textContent = note;
+}
+function renderLib(){
+  const sel = $('libSel'); sel.textContent='';
+  const o0 = document.createElement('option'); o0.value=''; o0.textContent = lib.songs.length ? 'Escolher uma música' : 'Ainda não há músicas aprendidas'; sel.append(o0);
+  lib.songs.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent = (s.title||'Música sem título')+(s.artist?' · '+s.artist:''); sel.append(o); });
+  sel.value = lib.cur||''; sel.disabled = mode!=='idle';
+}
+function renderAll(){
+  const s = song(), idle = mode==='idle';
+  renderLib(); renderFrets(); renderAssign();
+  if (idle) $('btnMic').textContent = s ? 'Voltar a ouvir esta música' : 'Ouvir e aprender a música';
+  $('btnDel').hidden = !s; $('btnDel').disabled = !idle; $('btnNew').disabled = !idle;
+  $('btnPlay').disabled = !s || mode==='mic' || mode==='demo';
+  if (idle){
+    if (s && shownId!==s.id){ $('title').value=s.title; $('artist').value=s.artist; $('lyrics').value=s.lyrics||''; }
+    shownId = s ? s.id : null;
+    lyr = parseLyrics(s ? s.lyrics : ''); showLyricIdle();
+    if (s){ showNow(s.segs[0].c,'Primeiro acorde',false); showNext(s.segs[1]?s.segs[1].c:-1); markFrets(-1,s.segs[0].c);
+      $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.'; }
+    else { showNow(-1,'Acorde atual',false); showNext(-1); markFrets(-1,-1); $('stageNote').textContent='Comece por ouvir uma música para a aplicação aprender os acordes.'; }
+  }
+}
+function showLyricIdle(){
+  const has = lyr.timed.length || lyr.plain.length; $('lyric').hidden = !has;
+  if (!has) return;
+  $('lyCur').textContent = lyr.timed.length ? lyr.timed[0].text : lyr.plain[0];
+  $('lyNxt').textContent = lyr.timed.length ? (lyr.timed[1]?lyr.timed[1].text:'') : (lyr.plain[1]||'');
+}
+
+/* ===== Pista de acordes ===== */
+const lane = $('lane'), lctx = lane.getContext('2d');
+function drawLane(){
+  const dpr = window.devicePixelRatio||1, w = lane.clientWidth, h = 84;
+  if (!w) return;
+  if (lane.width!==Math.round(w*dpr)){ lane.width=Math.round(w*dpr); lane.height=Math.round(h*dpr); }
+  lctx.setTransform(dpr,0,0,dpr,0,0); lctx.clearRect(0,0,w,h);
+  const live = mode==='mic'||mode==='demo', pps = 70, nowX = live ? w*0.78 : w*0.22;
+  const s = song(), nowT = mode==='idle' ? 0 : songT(), list = live ? raw : (s?s.segs:[]);
+  lctx.font = '800 24px system-ui,sans-serif'; lctx.textBaseline='middle';
+  for (const g of list){
+    const end = g.t1===null ? nowT : g.t1, x1 = nowX+(g.t0-nowT)*pps, x2 = nowX+(end-nowT)*pps;
+    if (x2<0 || x1>w) continue;
+    const f = live ? -1 : fretOf(g.c), active = nowT>=g.t0 && nowT<end;
+    lctx.globalAlpha = active||live ? 1 : 0.72;
+    lctx.fillStyle = f>=0 ? FRET_HEX[f] : '#5a4f66';
+    const bw = Math.max(4, x2-x1-3);
+    lctx.beginPath(); if (lctx.roundRect) lctx.roundRect(x1,12,bw,h-24,9); else lctx.rect(x1,12,bw,h-24); lctx.fill();
+    const tx = Math.max(x1,0)+9; if (x2-tx>44){ lctx.fillStyle = f>=0 ? FRET_INK[f] : '#fff'; lctx.fillText(CHORD_LABEL[g.c], tx, h/2+1); }
+  }
+  lctx.globalAlpha=1; lctx.fillStyle = '#ffffff'; lctx.fillRect(nowX-1.5,3,3,h-6);
+}
+
+/* ===== Spotify (interface oficial, com autorização PKCE) e letras (LRCLIB) ===== */
+if (window.top!==window.self) document.body.textContent='';
+const REDIRECT = location.origin + location.pathname.replace(/index\.html$/,'');
+let spGen=0, lySeq=0, retried401=false;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64u(a); };
+const getCid = () => { try{ return localStorage.getItem('gh-ep-cid')||''; }catch(e){ return ''; } };
+function spNote(t){ $('spotifyNote').textContent = t||''; }
+function tokSave(){ try{ if (tok) sessionStorage.setItem('gh-ep-tok', JSON.stringify(tok)); else sessionStorage.removeItem('gh-ep-tok'); }catch(e){} }
+async function spPrepare(){
+  const cid = getCid(); $('spLogin').hidden = true;
+  if (!cid || tok) return;
+  if (!(window.crypto && crypto.subtle)){ spNote('A ligação ao Spotify só funciona quando a página é aberta por um endereço https.'); return; }
+  const ver = rnd(64), st = rnd(16);
+  const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
+  try{ sessionStorage.setItem('gh-ep-pkce', JSON.stringify({ver, st})); }catch(e){ spNote('Este navegador não permite guardar os dados temporários da autorização.'); return; }
+  $('spLogin').href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({response_type:'code', client_id:cid,
+    scope:'user-read-currently-playing', code_challenge_method:'S256', code_challenge:ch, redirect_uri:REDIRECT, state:st});
+  $('spLogin').hidden = false;
+}
+async function spToken(body){
+  const gen = spGen;
+  const r = await fetch('https://accounts.spotify.com/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(body)});
+  if (r.status===400 || r.status===401) throw {off:'A ligação ao Spotify expirou ou foi recusada, pelo que é preciso voltar a ligar.'};
+  if (!r.ok) throw new Error('token '+r.status);
+  const j = await r.json(); if (!j || typeof j.access_token!=='string') throw new Error('token');
+  if (gen!==spGen) return;
+  tok = {a:j.access_token, r:typeof j.refresh_token==='string' ? j.refresh_token : (tok && tok.r)||'', exp:Date.now()+1000*((+j.expires_in||3600)-60)}; tokSave();
+}
+async function spInit(){
+  $('spRedirect').textContent = REDIRECT; $('spCid').value = getCid();
+  try{ const t = JSON.parse(sessionStorage.getItem('gh-ep-tok')||'null'); if (t && typeof t.a==='string' && Number.isFinite(t.exp)) tok = t; }catch(e){}
+  const q = new URLSearchParams(location.search), code = q.get('code'), st = q.get('state');
+  if (code || q.get('error')){
+    let pk = null; try{ pk = JSON.parse(sessionStorage.getItem('gh-ep-pkce')||'null'); sessionStorage.removeItem('gh-ep-pkce'); }catch(e){}
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}
+    if (code && pk && pk.st===st){
+      try{ await spToken({grant_type:'authorization_code', code, redirect_uri:REDIRECT, client_id:getCid(), code_verifier:pk.ver}); }
+      catch(e){ tok=null; spNote('O Spotify não concluiu a autorização. Confirme que o Client ID e o endereço «Redirect URI» estão iguais aos da aplicação criada no Spotify.'); }
+    } else spNote('A autorização no Spotify foi cancelada ou não pôde ser validada.');
+  }
+  spRender(); if (tok) spPoll(); else spPrepare();
+}
+function spRender(){
+  $('spOut').hidden = !tok; if (tok) $('spLogin').hidden = true;
+  $('spNow').textContent = !getCid() ? 'A ligação ao Spotify ainda não está configurada. Abra «Configuração da ligação», mais abaixo.'
+    : !tok ? 'A ligação ao Spotify está configurada, e falta apenas carregar em «Ligar ao Spotify».'
+    : !sp ? 'Ligado ao Spotify. Neste momento não há nenhuma música a tocar.'
+    : `${sp.playing ? 'A tocar no Spotify' : 'Em pausa no Spotify'}: ${sp.title}${sp.artist ? ' · '+sp.artist : ''}`;
+}
+function spOff(msg){ spGen++; tok=null; sp=null; tokSave(); clearTimeout(pollTimer); spRender(); spPrepare(); if (msg) spNote(msg); if (mode==='replay') stopAll(); }
+async function spPoll(){
+  clearTimeout(pollTimer); if (!tok) return;
+  let wait = 3000; const gen = spGen;
+  try{
+    if (document.visibilityState==='visible'){
+      if (Date.now()>tok.exp){ if (!tok.r) throw {off:'A ligação ao Spotify expirou, pelo que é preciso voltar a ligar.'}; await spToken({grant_type:'refresh_token', refresh_token:tok.r, client_id:getCid()}); }
+      const a = perf(), r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {headers:{Authorization:'Bearer '+tok.a}});
+      if (gen!==spGen) return;
+      if (r.status===401){ if (tok.r && !retried401){ retried401=true; tok.exp=0; wait=200; } else throw {off:'A ligação ao Spotify expirou, pelo que é preciso voltar a ligar.'}; }
+      else retried401=false;
+      if (r.status===401){} else if (r.status===403) throw {off:'O Spotify recusou o pedido. Confirme que a conta é Premium e que o seu utilizador está autorizado na aplicação criada no painel do Spotify.'};
+      else if (r.status===429) wait = 1000*Math.min(60, (+r.headers.get('Retry-After')||10)+1);
+      else if (r.status===204) spNone();
+      else if (r.ok){
+        const j = await r.json(), it = j && j.item;
+        if (gen!==spGen) return;
+        if (it && typeof it.id==='string' && typeof it.name==='string') spGot({id:it.id.slice(0,64), title:it.name.slice(0,120),
+          artist:(Array.isArray(it.artists) ? it.artists.map(x=>x && x.name).filter(Boolean).join(', ') : '').slice(0,120),
+          dur:(+it.duration_ms||0)/1000, progress:(+j.progress_ms||0)/1000, playing:j.is_playing===true, at:(a+perf())/2});
+        else spNone();
+      }
+    }
+  }catch(e){ if (gen!==spGen) return; if (e && e.off){ spOff(e.off); return; } wait = 8000; }
+  pollTimer = setTimeout(spPoll, wait);
+}
+/* Sem música a tocar: durante o acompanhamento, a posição fica parada onde estava, em vez de voltar ao início. */
+function spNone(){
+  if (mode==='replay' && sp && liveSync()){ sp = Object.assign({}, sp, {progress: sp.playing ? sp.progress+(perf()-sp.at) : sp.progress, playing:false, at:perf()}); spRender(); }
+  else { sp = null; spRender(); }
+}
+function spGot(info){
+  sp = info; spRender();
+  if (mode==='replay') setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar', true);
+  if (mode==='mic' && info.playing && info.progress>0){
+    if (pendingTrackId && pendingTrackId!==info.id){
+      if (perf()-t0>25){ lastTrackId = info.id; return; }
+      raw=[]; curIdx=-1; t0=perf(); tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
+    }
+    if (pendingTrackId!==info.id){
+      const cur = song(); if (cur && cur.trackId && cur.trackId!==info.id){ lib.cur=null; shownId=null; }
+      if ($('title').value.trim().toLowerCase()!==info.title.toLowerCase()) $('lyrics').value='';
+      $('title').value=info.title; $('artist').value=info.artist;
+      if (!$('lyrics').value.trim()) findLyrics(info.title, info.artist, info.dur);
+    }
+    pendingAnchor = info.progress-(info.at-t0); pendingTrack = info.title; pendingTrackId = info.id; lastTrackId = info.id;
+    return;
+  }
+  if (info.id===lastTrackId) return;
+  lastTrackId = info.id;
+  const cur = song();
+  if (mode==='replay' && cur && cur.trackId && cur.trackId!==info.id) stopAll();
+  if (mode!=='idle') return;
+  const hit = lib.songs.find(s=>s.trackId===info.id) || lib.songs.find(s=>!s.trackId && s.title && s.title.toLowerCase()===info.title.toLowerCase());
+  lib.cur = hit ? hit.id : null; save();
+  if (!hit){ $('title').value=info.title; $('artist').value=info.artist; $('lyrics').value=''; }
+  renderAll();
+  spNote(hit ? 'A música que está a tocar já foi aprendida, pelo que pode carregar em «Tocar com a música».' : 'A música que está a tocar ainda não foi aprendida. Carregue em «Ouvir e aprender a música» e recomece-a de imediato no Spotify.');
+  if (!hit || !hit.lyrics) findLyrics(info.title, info.artist, info.dur);
+}
+async function findLyrics(title, artist, dur){
+  title = String(title||'').trim(); artist = String(artist||'').trim();
+  if (!title){ $('lyNote').textContent='Escreva primeiro o título da música.'; return; }
+  const my = ++lySeq; $('lyNote').textContent='A procurar a letra…';
+  const pick = j => j && (typeof j.syncedLyrics==='string' && j.syncedLyrics.trim() ? j.syncedLyrics : typeof j.plainLyrics==='string' ? j.plainLyrics : '');
+  let text = '';
+  try{
+    if (artist){
+      const p = {track_name:title, artist_name:artist}; if (dur>0) p.duration = String(Math.round(dur));
+      const r = await fetch('https://lrclib.net/api/get?'+new URLSearchParams(p)); if (r.ok) text = pick(await r.json());
+    }
+    if (!text){
+      const p = {track_name:title}; if (artist) p.artist_name = artist;
+      const r = await fetch('https://lrclib.net/api/search?'+new URLSearchParams(p));
+      if (r.ok){ const list = await r.json(); if (Array.isArray(list)){ const best = list.find(x=>x && typeof x.syncedLyrics==='string' && x.syncedLyrics.trim()) || list.find(x=>pick(x)); text = pick(best)||''; } }
+    }
+  }catch(e){ if (my===lySeq) $('lyNote').textContent='Não foi possível contactar a base de dados de letras. Verifique a ligação à internet e tente de novo.'; return; }
+  if (my!==lySeq) return;
+  if (!text){ $('lyNote').textContent = 'Não foi encontrada letra para esta música na base de dados LRCLIB.'; return; }
+  text = String(text).slice(0,20000); $('lyrics').value = text;
+  const s = song(), n = parseLyrics(text).timed.length;
+  if (s && mode!=='mic' && mode!=='demo'){ s.lyrics = text; save(); if (mode==='idle'){ lyr = parseLyrics(text); showLyricIdle(); } else lyr = parseLyrics(text); }
+  $('lyNote').textContent = n ? 'Letra encontrada, com o tempo de cada linha.' : 'Letra encontrada, mas sem tempos, pelo que não acompanha a música.';
+}
+$('btnLyFind').onclick = () => findLyrics($('title').value, $('artist').value, sp && song() && song().trackId===sp.id ? sp.dur : 0);
+$('spSave').onclick = () => { const v = $('spCid').value.trim(); if (v && !/^[0-9a-f]{32}$/i.test(v)){ spNote('O Client ID do Spotify tem 32 caracteres, formados por algarismos e letras de «a» a «f».'); return; }
+  const changed = v!==getCid();
+  try{ if (v) localStorage.setItem('gh-ep-cid', v); else localStorage.removeItem('gh-ep-cid'); }catch(e){}
+  if (changed && tok) spOff(''); spNote(v ? 'Client ID guardado.' : 'Client ID removido.'); spRender(); spPrepare(); };
+$('spOut').onclick = () => spOff('A ligação ao Spotify foi desligada neste navegador.');
+document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='visible' && tok) spPoll(); });
+
+
+/* ===== Captação e análise ===== */
+async function ensureCtx(){
+  if (!ctx){
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    anaC = ctx.createAnalyser(); anaC.fftSize=16384; anaC.smoothingTimeConstant=0.3;
+    anaT = ctx.createAnalyser(); anaT.fftSize=1024; anaT.smoothingTimeConstant=0;
+    specBuf = new Float32Array(anaC.frequencyBinCount); timeBuf = new Float32Array(anaT.fftSize);
+  }
+  if (ctx.state==='suspended') await ctx.resume();
+}
+function beginSession(m){
+  clearInterval(anaTimer); clearTimeout(demoTimer);
+  mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; tracker = new ChordTracker(4); wakeOn();
+  $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
+  showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('lyric').hidden=true;
+  $('stageNote').textContent='Durante a escuta os acordes aparecem a cinzento, e as cores dos trastes são atribuídas quando carregar em «Parar».';
+  renderAll();
+  anaTimer = setInterval(analyse, 100);
+}
+function analyse(){
+  anaT.getFloatTimeDomainData(timeBuf);
+  let sq=0; for (let i=0;i<timeBuf.length;i++) sq+=timeBuf[i]*timeBuf[i];
+  levelDb = 10*Math.log10(sq/timeBuf.length+1e-12);
+  $('meter').style.width = Math.max(0,Math.min(100,(levelDb+70)*1.7))+'%';
+  anaC.getFloatFrequencyData(specBuf);
+  for (let i=0;i<specBuf.length;i++) if (!(specBuf[i]>-140)) specBuf[i]=-140;
+  const r = specToChroma(specBuf, ctx.sampleRate, anaC.fftSize);
+  const idx = tracker.push(r.chroma, r.bass, levelDb>GATE_DB);
+  if (idx!==curIdx){
+    const t = perf()-t0, last = raw[raw.length-1];
+    if (last && last.t1===null) last.t1=t;
+    if (idx>=0) raw.push({c:idx,t0:t,t1:null});
+    curIdx=idx; showNow(idx,'A ouvir',false);
+  }
+}
+function stopAll(){
+  clearInterval(anaTimer); clearTimeout(demoTimer); anaTimer=0; wakeOff();
+  if (micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+  if (srcNode){ try{srcNode.disconnect();}catch(e){} srcNode=null; }
+  if (demoBus){ try{demoBus.disconnect();}catch(e){} demoBus=null; }
+  const wasLive = mode==='mic'||mode==='demo', end = perf()-t0;
+  if (wasLive){
+    const last = raw[raw.length-1]; if (last && last.t1===null) last.t1=end;
+    const demo = mode==='demo', fin = (demo && !demoDone) ? null : finalizeSong(raw);
+    if (fin){
+      const cur = demo ? lib.songs.find(x=>x.id==='demo') : song();
+      const s = cur || {id: demo?'demo':'m'+Date.now().toString(36), title:'', artist:'', lyrics: demo?'':$('lyrics').value.slice(0,20000)};
+      s.title = demo ? 'Demonstração' : $('title').value.trim().slice(0,120); s.artist = demo ? '' : $('artist').value.trim().slice(0,120);
+      s.segs = fin.segs; s.assign = fin.assign; s.anchor = demo ? null : pendingAnchor; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
+      if (!cur) lib.songs.push(s);
+      lib.cur = s.id; shownId=null; save();
+    } else if (mode==='mic') setMsg('Não foram detetados acordes suficientes para guardar a música. Aproxime o altifalante do microfone, aumente o volume e tente de novo.');
+  }
+  mode='idle'; curIdx=-1; lastK=-99;
+  $('btnMic').className='primary'; $('btnMic').disabled=false; $('btnDemo').disabled=false;
+  $('btnPlay').textContent='Tocar com a música'; $('btnPlay').className='primary';
+  $('btnEarlier').hidden=$('btnLater').hidden=true;
+  $('meter').style.width='0'; $('nextFill').style.width='0'; setStatus('Parado',false);
+  renderAll();
+}
+async function startMic(){
+  if (busy) return; busy=true; setMsg('');
+  const none = 'O microfone não está disponível neste ambiente. Abra esta página no navegador Chrome do tablet ou do computador (e não dentro da aplicação Claude) e autorize o microfone quando lhe for pedido. Entretanto, pode usar «Experimentar sem microfone» para ver a aplicação a funcionar.';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg(none); busy=false; return; }
+  try{
+    micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    await ensureCtx();
+    srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT);
+    beginSession('mic'); setStatus('A ouvir',true);
+  }catch(e){
+    if (micStream) micStream.getTracks().forEach(t=>t.stop());
+    micStream=null;
+    setMsg(e && (e.name==='NotAllowedError'||e.name==='SecurityError') ? none
+      : 'Não foi possível abrir o microfone. Confirme que há um microfone ligado e que nenhuma outra aplicação o está a usar em exclusivo.');
+  }
+  busy=false;
+}
+async function startDemo(){
+  if (busy || mode!=='idle') return; busy=true; setMsg('');
+  try{ await ensureCtx(); }catch(e){ setMsg('O navegador não conseguiu iniciar o áudio.'); busy=false; return; }
+  busy=false;
+  lib.cur=null; demoDone=false;
+  demoBus = ctx.createBiquadFilter(); demoBus.type='lowpass'; demoBus.frequency.value=2600;
+  const out = ctx.createGain(); out.gain.value=0.5;
+  demoBus.connect(anaC); demoBus.connect(anaT); demoBus.connect(out); out.connect(ctx.destination);
+  const beat=0.6, prog=[7,2,16,0], pat=[1,0,1,1,0,1,1,1], start=ctx.currentTime+0.4, bars=8;
+  for (let bar=0;bar<bars;bar++){
+    const notes=[]; DEMO_SHAPES[prog[bar%4]].forEach((f,i)=>{ if (f>=0) notes.push(440*Math.pow(2,(OPEN_MIDI[i]+f-69)/12)); });
+    pat.forEach((x,k)=>{ if (!x) return;
+      const t=start+bar*4*beat+k*beat/2;
+      notes.forEach((f,i)=>{
+        const o=ctx.createOscillator(), g=ctx.createGain(), at=t+i*0.009;
+        o.type='sawtooth'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(0.1,at+0.006); g.gain.exponentialRampToValueAtTime(0.0001,at+0.55);
+        o.connect(g); g.connect(demoBus); o.start(at); o.stop(at+0.6);
+      });
+    });
+  }
+  beginSession('demo'); setStatus('Demonstração',true);
+  demoTimer = setTimeout(()=>{ demoDone=true; stopAll(); }, (bars*4*beat+1.2)*1000);
+}
+function startPlay(){
+  const s = song(); if (!s || busy) return; setMsg('');
+  mode='replay'; t0 = perf()+3.5+(s.anchor||0); nudge = s.nudge||0; lastK=-99; lastTrackId = sp ? sp.id : lastTrackId; wakeOn();
+  $('btnPlay').textContent='Parar'; $('btnPlay').className='stop'; $('btnMic').disabled=true; $('btnDemo').disabled=true;
+  $('btnEarlier').hidden=$('btnLater').hidden=false;
+  $('stageNote').textContent = 'Se os acordes chegarem cedo ou tarde em relação à música, use os botões «Adiantar» e «Atrasar».';
+  setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar',true); renderAll();
+}
+function playStep(){
+  const s = song(), g = s.segs, t = songT();
+  if (t > g[g.length-1].t1+1.5 && !liveSync()){ stopAll(); return; }
+  let k=-1; for (let i=0;i<g.length;i++) if (t>=g[i].t0) k=i;
+  const nxt = k+1<g.length ? g[k+1] : null;
+  if (k!==lastK){
+    lastK=k;
+    if (k<0){ showNow(g[0].c,'Prepare este acorde',false); showNext(g[1]?g[1].c:-1); markFrets(-1,g[0].c); }
+    else { showNow(g[k].c,'Toque agora',true); showNext(nxt?nxt.c:-1); markFrets(g[k].c, nxt?nxt.c:-1); }
+  }
+  if (k<0){ const left = -(s.anchor||0)-t; $('nowLbl').textContent = left>0.05 ? `Comece a música em ${Math.ceil(left)}` : 'Prepare este acorde'; $('nextFill').style.width='0'; }
+  else if (nxt) $('nextFill').style.width = Math.max(0,Math.min(100,100*(t-g[k].t0)/Math.max(0.2,nxt.t0-g[k].t0)))+'%';
+  if (lyr.timed.length){
+    const tt = t+(s.anchor||0)-(liveSync()?nudge:0); let j=-1; for (let i=0;i<lyr.timed.length;i++) if (tt>=lyr.timed[i].t) j=i;
+    $('lyCur').textContent = j>=0 ? lyr.timed[j].text : ''; $('lyNxt').textContent = lyr.timed[j+1] ? lyr.timed[j+1].text : '';
+  }
+}
+function frame(){ try{ if (mode==='replay') playStep(); drawLane(); }catch(e){ if (mode==='replay') stopAll(); } requestAnimationFrame(frame); }
+
+/* ===== Controlos ===== */
+$('btnMic').onclick = () => { (mode==='mic'||mode==='demo') ? stopAll() : startMic(); };
+$('btnDemo').onclick = startDemo;
+$('btnPlay').onclick = () => { mode==='replay' ? stopAll() : startPlay(); };
+function shift(d){ const s=song(); if (s && liveSync()){ nudge+=d; s.nudge=nudge; save(); } else t0-=d; }
+$('btnEarlier').onclick = () => shift(0.25);
+$('btnLater').onclick = () => shift(-0.25);
+$('libSel').onchange = () => { lib.cur = $('libSel').value||null; save(); if (!lib.cur){ $('title').value=$('artist').value=$('lyrics').value=''; } renderAll(); };
+$('btnNew').onclick = () => { lib.cur=null; save(); $('title').value=$('artist').value=$('lyrics').value=''; renderAll(); };
+let delArmed=0, delId=null;
+$('btnDel').onclick = () => {
+  if (Date.now()-delArmed>4000 || delId!==lib.cur){ delArmed=Date.now(); delId=lib.cur; $('btnDel').textContent='Carregue de novo para confirmar'; setTimeout(()=>{ $('btnDel').textContent='Apagar esta música'; },4000); return; }
+  delArmed=0; $('btnDel').textContent='Apagar esta música';
+  lib.songs = lib.songs.filter(s=>s.id!==lib.cur); lib.cur=null; save(); $('title').value=$('artist').value=$('lyrics').value=''; renderAll();
+};
+['title','artist'].forEach(id => $(id).onchange = () => { const s=song(); if (s && mode==='idle'){ s[id]=$(id).value.trim().slice(0,120); save(); renderLib(); } });
+$('btnLySave').onclick = () => {
+  const s = song(); if (!s){ $('lyNote').textContent='A letra só pode ser guardada depois de a música ter sido aprendida.'; return; }
+  s.lyrics = $('lyrics').value.slice(0,20000); save(); lyr = parseLyrics(s.lyrics); showLyricIdle();
+  $('lyNote').textContent = lyr.timed.length ? (lyr.timed.length===1 ? 'Letra guardada: 1 linha com tempo.' : `Letra guardada: ${lyr.timed.length} linhas com tempo.`) : lyr.plain.length ? 'Letra guardada sem tempos, pelo que não acompanha a música.' : 'Letra removida.';
+};
+/* ===== Arranque ===== */
+renderAll(); requestAnimationFrame(frame); spInit();
+</script>
+</body>
+</html>
