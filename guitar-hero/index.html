@@ -265,7 +265,7 @@ function specToChroma(db, sampleRate, fftSize){
     chroma[pc] += v*w;
     if (midi<=55) bass[pc] += v;
   }
-  return {chroma, bass};
+  return {chroma, bass, notes:e};
 }
 
 function matchChord(chroma, bass){
@@ -442,48 +442,67 @@ function alignBeats(segs, g){
   return {ok:true, segs:res.filter(s=>s.t1-s.t0>0.05), beat0:g.beat0+bo*per};
 }
 
+/* Retira de cada nota o que está sempre presente à sua volta no tempo (zumbidos, ressonâncias da sala ou do altifalante),
+   porque uma nota da música vai e vem com os acordes, ao passo que um tom parasita se mantém. */
+function cleanNotes(F){
+  const n=F.length, out=F.map(()=>new Float32Array(60)), H=40, step=10;
+  for (let k=0;k<60;k++){
+    const fl=[]; for (let i=0;i<n+step;i+=step){ const v=[]; for (let j=Math.max(0,i-H);j<Math.min(n,i+H);j+=4) v.push(F[j].n[k]); v.sort((x,y)=>x-y); fl.push(v[Math.floor(v.length*0.1)]||0); }
+    for (let i=0;i<n;i++){ const q=i/step, w=Math.floor(q), u=fl[w]+(fl[Math.min(fl.length-1,w+1)]-fl[w])*(q-w); out[i][k]=Math.max(0,F[i].n[k]-u); }
+  }
+  return out;
+}
 /* Decide o acorde de cada tempo da música, a partir do som médio desse tempo, preferindo os acordes do tom
-   e as mudanças no primeiro tempo do compasso. Devolve os segmentos e o primeiro tempo do compasso. */
+   e as mudanças no primeiro tempo do compasso. Devolve os segmentos, o primeiro tempo do compasso e a nitidez da captação. */
 function decodeBeats(F, g, key){
   const per = g.period, LAGC = 0.3;
   let tmin=Infinity, tmax=-Infinity; F.forEach(f=>{ const t=f.t-LAGC; if (t<tmin) tmin=t; if (t>tmax) tmax=t; });
   const i0 = Math.floor((tmin-g.beat0)/per), nb = Math.floor((tmax-g.beat0)/per)-i0+1;
   if (!(nb>=16) || nb>4000) return null;
-  const C = [], B = [], cnt = new Uint16Array(nb);
-  for (let i=0;i<nb;i++){ C.push(new Float32Array(12)); B.push(new Float32Array(12)); }
-  F.forEach(f=>{ const i = Math.floor((f.t-LAGC-g.beat0)/per)-i0; if (i<0 || i>=nb) return; for (let k=0;k<12;k++){ C[i][k]+=f.c[k]; B[i][k]+=f.b[k]; } cnt[i]++; });
-  const deg = degreesOf(key), E = [];
-  for (let i=0;i<nb;i++){
-    if (!cnt[i]){ E.push(null); continue; }
-    const sc = matchChord(C[i],B[i]).scores, e = new Float32Array(24);
-    for (let c=0;c<24;c++) e[c] = sc[c]-(deg.includes(c) ? 0 : 0.06);
-    E.push(e);
-  }
-  let best=null;
-  for (let o=0;o<4;o++){
-    let dp = new Float32Array(24); const back = [];
+  const N = cleanNotes(F), S = [], cnt = new Uint16Array(nb);
+  for (let i=0;i<nb;i++) S.push(new Float32Array(60));
+  F.forEach((f,q)=>{ const i = Math.floor((f.t-LAGC-g.beat0)/per)-i0; if (i<0 || i>=nb) return; for (let k=0;k<60;k++) S[i][k]+=N[q][k]; cnt[i]++; });
+  const run = ky => {
+    const pri = new Float32Array(24).fill(0.10); [0,0.02,0.05,0,0,0].forEach((v,j)=>{ pri[degreesOf(ky)[j]]=v; });
+    const E = []; let clear=0, nc=0;
     for (let i=0;i<nb;i++){
-      const m = ((i-o)%4+4)%4, pen = m===0 ? 0.03 : m===2 ? 0.08 : 0.15, nd = new Float32Array(24), bk = new Int8Array(24);
-      let bj=0; for (let j=1;j<24;j++) if (dp[j]>dp[bj]) bj=j;
-      for (let c=0;c<24;c++){
-        if (!E[i] || i===0){ nd[c]=dp[c]+(E[i]?E[i][c]:0); bk[c]=c; continue; }
-        if (dp[c] >= dp[bj]-pen){ nd[c]=dp[c]+E[i][c]; bk[c]=c; } else { nd[c]=dp[bj]-pen+E[i][c]; bk[c]=bj; }
+      if (!cnt[i]){ E.push(null); continue; }
+      const c = new Float32Array(12), b = new Float32Array(12); let nn=0, bm=0;
+      for (let k=0;k<60;k++){ const m=36+k; c[m%12]+=S[i][k]*Math.exp(-0.5*Math.pow((m-55)/11,2)); if (m<=52) b[m%12]+=S[i][k]; }
+      for (let k=0;k<12;k++){ nn+=c[k]*c[k]; if (b[k]>bm) bm=b[k]; } nn=Math.sqrt(nn);
+      const e = new Float32Array(24); let top=0;
+      if (nn>1e-6) for (let r=0;r<24;r++){ const x=r%12, s=(c[x]+0.9*c[(x+(r<12?4:3))%12]+c[(x+7)%12])/(nn*1.676); if (s>top) top=s; e[r]=s+(bm>0?0.14*b[x]/bm:0)-pri[r]; }
+      clear+=top; nc++; E.push(e);
+    }
+    let best=null;
+    for (let o=0;o<4;o++){
+      let dp = new Float32Array(24); const back = [];
+      for (let i=0;i<nb;i++){
+        const m = ((i-o)%4+4)%4, pen = m===0 ? 0.04 : m===2 ? 0.10 : 0.20, nd = new Float32Array(24), bk = new Int8Array(24);
+        let bj=0; for (let j=1;j<24;j++) if (dp[j]>dp[bj]) bj=j;
+        for (let c=0;c<24;c++){
+          if (!E[i] || i===0){ nd[c]=dp[c]+(E[i]?E[i][c]:0); bk[c]=c; continue; }
+          if (dp[c] >= dp[bj]-pen){ nd[c]=dp[c]+E[i][c]; bk[c]=c; } else { nd[c]=dp[bj]-pen+E[i][c]; bk[c]=bj; }
+        }
+        dp=nd; back.push(bk);
       }
-      dp=nd; back.push(bk);
+      let end=0; for (let j=1;j<24;j++) if (dp[j]>dp[end]) end=j;
+      if (!best || dp[end]>best.score){
+        const lab = new Int8Array(nb); let c=end; for (let i=nb-1;i>=0;i--){ lab[i]=c; c=back[i][c]; }
+        best = {score:dp[end], lab, o};
+      }
     }
-    let end=0; for (let j=1;j<24;j++) if (dp[j]>dp[end]) end=j;
-    if (!best || dp[end]>best.score){
-      const lab = new Int8Array(nb); let c=end; for (let i=nb-1;i>=0;i--){ lab[i]=c; c=back[i][c]; }
-      best = {score:dp[end], lab, o};
-    }
-  }
-  const segs = []; let run=null;
+    best.clear = nc ? clear/nc : 0; best.key = ky; return best;
+  };
+  /* O tom é confirmado com o som já limpo, porque um tom parasita também o pode ter enganado. */
+  let best = run(key); for (let k=0;k<12;k++){ if (k!==key){ const r=run(k); if (r.score>best.score+0.004*nb) best=r; } }
+  const segs = []; let cur=null;
   for (let i=0;i<nb;i++){
     const t = g.beat0+(i0+i)*per;
-    if (!cnt[i]){ if (run && i>0 && !cnt[i-1]){ run=null; } else if (run) run.t1=t+per; continue; }
-    if (run && run.c===best.lab[i]) run.t1=t+per; else { run={c:best.lab[i], t0:Math.max(0,t), t1:t+per}; segs.push(run); }
+    if (!cnt[i]){ if (cur && i>0 && !cnt[i-1]) cur=null; else if (cur) cur.t1=t+per; continue; }
+    if (cur && cur.c===best.lab[i]) cur.t1=t+per; else { cur={c:best.lab[i], t0:Math.max(0,t), t1:t+per}; segs.push(cur); }
   }
-  return {segs, beat0:g.beat0+(i0+best.o)*per};
+  return {segs, beat0:g.beat0+(i0+best.o)*per, clear:best.clear, key:best.key};
 }
 
 /* Lê uma letra com tempos no formato [mm:ss.cc]. */
@@ -498,7 +517,7 @@ function parseLyrics(txt){
   return {timed, plain};
 }
 
-if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats,decodeBeats};
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats,decodeBeats,cleanNotes};
 </script>
 
 <script>
@@ -518,7 +537,7 @@ let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null
 let sp=null, tok=null, pollTimer=0, lastTrackId='', nudge=0, rawBase='listen', micProg=0, micDur=0, lastPlaying=false, fluxT=[], fluxV=[], frames=[], fluxBuf=null, prevMag=null, fluxTimer=0, lastSlot=-1, shownPat='', sheetLines=[], sheetCur=-2;
 const KEY_PT = ['Dó','Dó sustenido','Ré','Mi bemol','Mi','Fá','Fá sustenido','Sol','Lá bemol','Lá','Si bemol','Si'];
 /* Versão do método de análise: as músicas aprendidas com um método anterior são analisadas ou ouvidas de novo. */
-const ALGO = 2;
+const ALGO = 3, MIN_CONF = 1.45, MIN_CLEAR = 0.68;
 /* Temporizadores que continuam certos quando o separador não está visível. */
 const tick2 = (() => {
   const fns = {}; let w=null, n=0;
@@ -532,7 +551,7 @@ const tick2 = (() => {
   };
 })();
 /* Relógio da música: as posições dadas pelo Spotify oscilam de consulta para consulta, por isso usa-se a mediana das últimas. */
-let clk=null, seg={r:0,f:0,m:0}, lvlLog=[], pollLog=[];
+let keepMic=false, quiet=false, pendingTail=null, micInfo='', autoSess=false, autoFrom=null, pausedAt=0, clk=null, seg={r:0,f:0,m:0}, lvlLog=[], pollLog=[];
 function clkPush(info){
   if (!info.playing){ clk=null; return; }
   const off = info.progress-info.at;
@@ -556,34 +575,34 @@ function idb(fn){
     q.onsuccess = () => { const db=q.result; try{ const tx=db.transaction('escutas','readwrite'), r=fn(tx.objectStore('escutas')); tx.oncomplete=()=>{ db.close(); ok(r && r.result); }; tx.onerror=()=>{ db.close(); no(tx.error); }; }catch(e){ db.close(); no(e); } }; });
 }
 function packRec(id, dur){
-  const n=frames.length, ft=new Float32Array(n), fd=new Uint8Array(n*24);
-  frames.forEach((f,i)=>{ ft[i]=f.t; for (let k=0;k<12;k++){ fd[i*24+k]=Math.round(f.c[k]*255); fd[i*24+12+k]=Math.round(f.b[k]*255); } });
-  return {id, dur, ft, fd, ot:Float32Array.from(fluxT), ov:Float32Array.from(fluxV), raw:raw.map(g=>({c:g.c,t0:g.t0,t1:g.t1})), lvl:lvlLog, polls:pollLog};
+  const n=frames.length, ft=new Float32Array(n), fd=new Uint8Array(n*60);
+  frames.forEach((f,i)=>{ ft[i]=f.t; for (let k=0;k<60;k++) fd[i*60+k]=Math.round(f.n[k]*255); });
+  return {id, dur, ft, fd, ot:Float32Array.from(fluxT), ov:Float32Array.from(fluxV), raw:raw.map(g=>({c:g.c,t0:g.t0,t1:g.t1})), lvl:lvlLog, polls:pollLog, mic:micInfo, v:2};
 }
-function unpackFrames(rec){ return Array.from(rec.ft,(t,i)=>({t, c:Float32Array.from(rec.fd.subarray(i*24,i*24+12),v=>v/255), b:Float32Array.from(rec.fd.subarray(i*24+12,i*24+24),v=>v/255)})); }
+function unpackFrames(rec){ return rec.v===2 ? Array.from(rec.ft,(t,i)=>({t, n:Float32Array.from(rec.fd.subarray(i*60,i*60+60),v=>v/255)})) : []; }
 /* Análise completa de uma escuta: tom, andamento e acorde de cada tempo. */
 function analyseListen(rw, fr, ot, ov, prior){
   let fin = finalizeSong(rw, prior); if (!fin) return null;
-  const grid = beatGrid(ot, ov); let bar0=null;
-  if (grid && grid.conf>=1.8 && fr.length>=100){
+  const grid = beatGrid(ot, ov); let bar0=null, clear=0;
+  if (grid && grid.conf>=MIN_CONF && fr.length>=100){
     /* Com um andamento fiável, o acorde é decidido tempo a tempo, o que dá mudanças em cima do tempo e menos falhas. */
     let dec=null; try{ dec = decodeBeats(fr, grid, fin.key); }catch(e){}
     const f2 = dec && dec.segs.length>=2 ? finalizeSong(dec.segs, prior, 0) : null;
-    if (f2){ fin=f2; bar0=dec.beat0; }
+    if (f2){ fin=f2; bar0=dec.beat0; clear=dec.clear; }
   }
-  return {fin, grid, bar0};
+  return {fin, grid, bar0, clear};
 }
 function applyAnalysis(s, res){
   const {fin, grid, bar0} = res, keep = s.assign && s.key===fin.key && fin.used.every(c=>s.assign.includes(c));
-  if (grid){ s.bpm = Math.round(grid.bpm*100)/100; s.beatOk = grid.conf>=1.8; s.beat0 = bar0!=null ? bar0 : grid.beat0; }
-  s.segs = fin.segs; if (!keep) s.assign = fin.assign; s.key = fin.key; s.minor = fin.minor; s.algo = ALGO;
+  if (grid){ s.bpm = Math.round(grid.bpm*100)/100; s.beatOk = grid.conf>=MIN_CONF; s.beat0 = bar0!=null ? bar0 : grid.beat0; }
+  s.segs = fin.segs; if (!keep) s.assign = fin.assign; s.key = fin.key; s.minor = fin.minor; s.clear = res.clear; s.algo = ALGO;
 }
 /* Quando o método melhora, as músicas já ouvidas são analisadas de novo a partir do resumo guardado. */
 async function upgradeSongs(){
   let done=false;
   for (const s of lib.songs){
     if (!s.trackId || s.algo===ALGO) continue;
-    try{ const rec = await idb(st=>st.get(s.trackId)); if (!rec) continue;
+    try{ const rec = await idb(st=>st.get(s.trackId)); if (!rec || rec.v!==2) continue;
       const res = analyseListen(rec.raw, unpackFrames(rec), rec.ot, rec.ov, null); if (res){ applyAnalysis(s,res); done=true; } }catch(e){}
   }
   if (done){ save(); if (mode==='idle') renderAll(); }
@@ -605,7 +624,7 @@ try{
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
       lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
-      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0}));
+      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0}));
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
   }
 }catch(e){}
@@ -683,6 +702,7 @@ function renderAll(){
     lyr = parseLyrics(s ? s.lyrics : ''); buildSheet();
     $('songLine').textContent = s ? (s.title||'Música sem título')+(s.artist ? ' · '+s.artist : '') : '';
     $('keyLine').textContent = !s || s.key==null ? '' : s.minor ? `Tom detetado: ${KEY_PT[(s.key+9)%12]} menor (${CHORD_LABEL[(s.key+9)%12+12]}), com os mesmos acordes de ${KEY_PT[s.key]} maior` : `Tom detetado: ${KEY_PT[s.key]} maior (${CHORD_LABEL[s.key]})`;
+    if (s && s.clear>0 && s.clear<MIN_CLEAR) $('keyLine').textContent += ' · captação pouco nítida, os acordes podem falhar';
     if (s){ showNow(s.segs[0].c,'Primeiro acorde',false); showNext(s.segs[1]?s.segs[1].c:-1); markFrets(-1,s.segs[0].c);
       $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.';
       if (s.anchor===0 && s.segs[0].t0>20) $('stageNote').textContent += ` Os acordes só foram aprendidos a partir de ${mmss(s.segs[0].t0)}, pelo que, para completar a música, deve voltar a ouvi-la desde o princípio.`; }
@@ -888,15 +908,18 @@ function spNone(){
   if (mode==='replay' && sp && liveSync()){ sp = Object.assign({}, sp, {progress: trackPos(), playing:false, at:perf()}); clk=null; spRender(); }
   else { sp = null; spRender(); }
 }
+/* Fecha a escuta sem guardar nada. */
+function dropMic(){ raw=[]; frames=[]; fluxT=[]; fluxV=[]; quiet=true; stopAll(); quiet=false; }
 /* Uma música está pronta a acompanhar quando foi aprendida com o relógio do Spotify, do princípio até perto do fim. */
 function isReady(s, info){ return !!(s && s.algo===ALGO && s.anchor===0 && s.trackId===info.id && s.segs[0].t0<25 && (!(s.dur>0) || s.segs[s.segs.length-1].t1>s.dur-45)); }
 async function onPlaying(info){
   if (mode!=='idle') return;
-  if (isReady(song(), info)){ startPlay(); return; }
-  if (!autoLearn || busy) return;
+  const tail = pendingTail; pendingTail=null;
+  if (isReady(song(), info)){ freeMic(); startPlay(); return; }
+  if (!autoLearn || busy){ if (!busy) freeMic(); return; }
   let ok=false; try{ const p = await navigator.permissions.query({name:'microphone'}); ok = p.state==='granted'; }catch(e){}
-  if (!ok || mode!=='idle' || !sp || sp.id!==info.id || !sp.playing) return;
-  startMic(true);
+  if (!ok || mode!=='idle' || !sp || sp.id!==info.id || !sp.playing){ if (mode==='idle') freeMic(); return; }
+  startMic(true, tail);
 }
 function spGot(info){
   sp = info; clkPush(info); spRender();
@@ -905,8 +928,26 @@ function spGot(info){
   if (mode==='mic' && rawBase==='track'){
     const same = info.id===pendingTrackId, late = perf()-t0>25;
     const ended = same && ((!info.playing && info.dur>0 && info.progress>=info.dur-3) || (micProg>info.dur*0.9 && info.progress<micProg-5));
-    if (ended || (!same && late)){ const ok = stopAll(); if (ok) spNote('A música chegou ao fim e os acordes ficaram guardados.'); lastTrackId = info.id; lastPlaying = info.playing; if (ok && same && info.playing) onPlaying(info); return; }
-    if (same){ micProg = Math.max(micProg, info.progress); micDur = info.dur; }
+    if (ended || (!same && late)){
+      /* O que foi captado depois do fim da faixa pertence à música seguinte e é-lhe entregue. */
+      const toPerf = t0-pendingAnchor, tail = {fr:[], ft:[], fv:[]};
+      if (!same && micDur>0){ frames.forEach(f=>{ if (f.t>micDur) tail.fr.push({p:f.t+toPerf, n:f.n}); }); fluxT.forEach((t,i)=>{ if (t>micDur){ tail.ft.push(t+toPerf); tail.fv.push(fluxV[i]); } }); }
+      /* O microfone fica aberto na passagem, para não se perder o início da música seguinte. */
+      keepMic = !same && info.playing && autoLearn; const ok = stopAll(); keepMic=false;
+      if (ok) spNote('A música chegou ao fim e os acordes ficaram guardados.');
+      if (same || !info.playing){ lastTrackId = info.id; lastPlaying = info.playing; if (ok && same && info.playing) onPlaying(info); return; }
+      autoFrom = lib.cur; pendingTail = tail; lastTrackId=''; lastPlaying=false;
+    }
+    if (mode==='mic' && same){ micProg = Math.max(micProg, info.progress); micDur = info.dur; }
+  }
+  if (mode==='mic' && autoSess){
+    /* Escuta automática: se a faixa mudar para uma música já aprendida, ou se ficar em pausa logo no início, a escuta é abandonada. */
+    const hit = lib.songs.find(s=>s.trackId===info.id);
+    if (info.playing) pausedAt=0; else if (!pausedAt) pausedAt=perf();
+    if ((info.id!==pendingTrackId && isReady(hit, info)) || (!info.playing && perf()-pausedAt>10 && micProg<25)){
+      dropMic(); if (!info.playing){ if (lib.songs.some(s=>s.id===autoFrom)){ lib.cur=autoFrom; shownId=null; save(); renderAll(); } lastTrackId=info.id; lastPlaying=false; return; }
+      lastTrackId='';
+    }
   }
   if (mode==='mic' && info.playing && info.progress>0){
     if (pendingTrackId && pendingTrackId!==info.id){
@@ -1022,8 +1063,8 @@ function analyse(){
   /* Com o Spotify ligado, só conta o som captado enquanto a música está mesmo a tocar. */
   const paused = mode==='mic' && tok && (!sp || !sp.playing);
   if (levelDb>GATE_DB && !paused && frames.length<6000){
-    let mc=0, mb=0; for (let k=0;k<12;k++){ if (r.chroma[k]>mc) mc=r.chroma[k]; if (r.bass[k]>mb) mb=r.bass[k]; }
-    if (mc>0){ const c = new Float32Array(12), b = new Float32Array(12); for (let k=0;k<12;k++){ c[k]=r.chroma[k]/mc; b[k]=mb ? r.bass[k]/mb : 0; } frames.push({t:recT(), c, b}); }
+    let mc=0; for (let k=0;k<12;k++) if (r.chroma[k]>mc) mc=r.chroma[k];
+    if (mc>0) frames.push({t:recT(), n:Float32Array.from(r.notes)});
   }
   const idx = tracker.push(r.chroma, r.bass, levelDb>GATE_DB && !paused);
   if (idx!==curIdx){
@@ -1033,15 +1074,24 @@ function analyse(){
     curIdx=idx; showNow(idx,'A ouvir',false);
   }
 }
-function stopAll(){
-  tick2.clear(anaTimer); tick2.clear(fluxTimer); clearTimeout(demoTimer); anaTimer=0; fluxTimer=0; wakeOff();
+function freeMic(){
   if (micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
   if (srcNode){ try{srcNode.disconnect();}catch(e){} srcNode=null; }
+}
+function stopAll(){
+  tick2.clear(anaTimer); tick2.clear(fluxTimer); clearTimeout(demoTimer); anaTimer=0; fluxTimer=0; wakeOff();
+  if (!keepMic) freeMic();
   if (demoBus){ try{demoBus.disconnect();}catch(e){} demoBus=null; }
   const wasLive = mode==='mic'||mode==='demo', end = recT(); let saved=false;
   if (wasLive){
     const last = raw[raw.length-1]; if (last && last.t1===null) last.t1=end;
     if (mode==='mic' && rawBase==='track' && micDur>0) raw = raw.filter(g=>g.t0<micDur).map(g=>({c:g.c,t0:g.t0,t1:Math.min(g.t1,micDur)}));
+    if (mode==='mic' && rawBase==='track'){
+      /* O Spotify passa logo à música seguinte: só conta o som que está dentro da duração desta faixa. */
+      const top = micDur>0 ? micDur : Infinity, inside = t => t>=0 && t<=top;
+      frames = frames.filter(f=>inside(f.t)); const ot=[], ov=[]; fluxT.forEach((t,i)=>{ if (inside(t)){ ot.push(t); ov.push(fluxV[i]); } }); fluxT=ot; fluxV=ov;
+      raw = raw.filter(g=>g.t1>0).map(g=>({c:g.c,t0:Math.max(0,g.t0),t1:g.t1}));
+    }
     const demo = mode==='demo', trk = !demo && rawBase==='track';
     const cur = demo ? lib.songs.find(x=>x.id==='demo') : (song() || (trk && lib.songs.find(x=>x.trackId && x.trackId===pendingTrackId)) || null);
     const prior = trk && cur && cur.algo===ALGO && cur.anchor===0 && cur.trackId===pendingTrackId ? cur.segs : null;
@@ -1052,10 +1102,10 @@ function stopAll(){
       applyAnalysis(s, res);
       if (trk && micDur>0) s.dur = micDur;
       if (!demo && !s.lyrics) s.lyrics = $('lyrics').value.slice(0,20000); s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
-      if (trk && raw.length && raw[0].t0<25 && (!(micDur>0) || end>micDur-45)) idb(st=>st.put(packRec(pendingTrackId, micDur))).catch(()=>{});
+      if (trk && raw.length && raw[0].t0<25 && (!(micDur>0) || end>micDur-45)) { const rec = packRec(pendingTrackId, micDur); idb(st=>st.put(rec)).catch(()=>{}); }
       if (!cur) lib.songs.push(s);
       lib.cur = s.id; shownId=null; save(); saved=true;
-    } else if (mode==='mic') setMsg('Não foram detetados acordes suficientes para guardar a música. Aproxime o altifalante do microfone, aumente o volume e tente de novo.');
+    } else if (mode==='mic' && !quiet) setMsg('Não foram detetados acordes suficientes para guardar a música. Aproxime o altifalante do microfone, aumente o volume e tente de novo.');
   }
   mode='idle'; curIdx=-1; lastK=-99;
   $('btnMic').className='primary'; $('btnMic').disabled=false; $('btnDemo').disabled=false;
@@ -1065,15 +1115,19 @@ function stopAll(){
   renderAll();
   return saved;
 }
-async function startMic(auto){
+async function startMic(auto, tail){
   if (busy || mode!=='idle') return; busy=true; setMsg('');
   const none = 'O microfone não está disponível neste ambiente. Abra esta página no navegador Chrome do tablet ou do computador (e não dentro da aplicação Claude) e autorize o microfone quando lhe for pedido. Entretanto, pode usar «Experimentar sem microfone» para ver a aplicação a funcionar.';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setMsg(none); busy=false; return; }
   try{
-    micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if (micStream && !micStream.getAudioTracks().some(t=>t.readyState==='live')) freeMic();
+    if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,voiceIsolation:false}});
     await ensureCtx();
-    srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT);
-    beginSession('mic'); setStatus('A ouvir',true); if (tok) spPoll();
+    if (!srcNode){ srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT); }
+    try{ const tk=micStream.getAudioTracks()[0], g=tk.getSettings(); micInfo=JSON.stringify({l:tk.label, ec:g.echoCancellation, ns:g.noiseSuppression, agc:g.autoGainControl, sr:g.sampleRate, vi:g.voiceIsolation}); }catch(e){}
+    beginSession('mic'); autoSess = auto===true; pausedAt=0; setStatus('A ouvir',true);
+    if (tail && tail.fr.length){ frames = tail.fr.map(f=>({t:f.p-t0, n:f.n})); fluxT = tail.ft.map(p=>p-t0); fluxV = tail.fv.slice(); }
+    if (tok) spPoll();
     if (auto===true) spNote('A música que está a tocar ainda não estava aprendida por completo, por isso a aplicação começou a ouvi-la.');
   }catch(e){
     if (micStream) micStream.getTracks().forEach(t=>t.stop());
