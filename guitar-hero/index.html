@@ -925,7 +925,7 @@ function renderAll(){
     if (s){ showNow(s.segs[0].c,'Primeiro acorde',false); showNext(s.segs[1]?s.segs[1].c:-1); markFrets(-1,s.segs[0].c);
       $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.';
       if (s.anchor===0 && s.segs[0].t0>20) $('stageNote').textContent += ` Os acordes só foram aprendidos a partir de ${mmss(s.segs[0].t0)}, pelo que, para completar a música, deve voltar a ouvi-la desde o princípio.`; }
-    else { showNow(-1,'Acorde atual',false); showNext(-1); markFrets(-1,-1); $('stageNote').textContent='Comece por ouvir uma música para a aplicação aprender os acordes.'; }
+    else { showNow(-1,'Acorde atual',false); showNext(-1); markFrets(-1,-1); $('stageNote').textContent=lib.songs.length ? 'Inicie uma música no Spotify, ou escolha uma já aprendida na área «Músicas e Spotify».' : 'Comece por ouvir uma música para a aplicação aprender os acordes.'; }
   }
 }
 function patKey(){ const v = $('pattern').value, s = song(), b = s ? s.bpm : 0; return v!=='auto' ? v : b>=150 ? 'simple' : b>=85 ? 'universal' : 'folk'; }
@@ -1180,6 +1180,7 @@ async function spInit(){
   spRender(); if (tok) spPoll(); else spPrepare();
 }
 function spRender(){
+  $('goSpotify').hidden=!!tok;
   $('spOut').hidden = !tok; if (tok) $('spLogin').hidden = true;
   $('spNow').textContent = !getCid() ? 'A ligação ao Spotify ainda não está configurada. Abra «Configuração da ligação», mais abaixo.'
     : !tok ? 'A ligação ao Spotify está configurada, e falta apenas carregar em «Ligar ao Spotify».'
