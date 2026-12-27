@@ -12,10 +12,13 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src https://lrclib.net https://api.spotify.com https://accounts.spotify.com; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; manifest-src 'self'; img-src 'self'; connect-src https://lrclib.net https://api.spotify.com https://accounts.spotify.com; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guitar Hero by EP Style</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#16121b">
 <style>
 :root{
   --bg:#16121b; --panel:#211a29; --panel2:#2a2233; --line:#3d3349;
@@ -58,33 +61,35 @@ button.small{padding:8px 12px;font-size:.9rem}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="row between">
-    <div>
-      <h1>Guitar Hero <span>by EP Style</span><sup>™</sup></h1>
-      <p class="lead">Depois de ouvir a música, a aplicação mostra cada acorde sobre a letra, na cor do traste em que deve ser tocado.</p>
-    </div>
-    <div class="row">
-      <span class="status" id="status" role="status"><i></i><span id="statusTxt">Parado</span></span>
-      <div class="meter" role="img" aria-label="Volume captado pelo microfone" title="Volume captado pelo microfone"><b id="meter"></b></div>
-    </div>
-  </header>
-  <div class="msg" id="msg" role="alert"></div>
-  <noscript><div class="msg show">Esta aplicação precisa de JavaScript ativo no navegador para funcionar.</div></noscript>
-
+<div class="app">
   <style>
-  .stage{display:flex;flex-direction:column;gap:14px}
-  .sheet{max-height:330px;overflow-y:auto;overflow-x:hidden;background:var(--panel2);border-radius:14px;padding:8px 16px;position:relative}
-  .sl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 .4em;padding:7px 0;opacity:.55;font-size:clamp(1.05rem,2.4vw,1.4rem)}
-  .sl.cur{opacity:1;font-weight:700}
-  .sl.past{opacity:.3}
-  .sl .tag{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);align-self:center;margin-right:.7em;font-weight:600}
-  .sw{display:inline-flex;flex-direction:column;align-items:flex-start}
-  .sw .cb{display:flex;gap:3px;min-height:1.9em;margin-bottom:2px;align-items:flex-end}
-  .sw.sung .tx{color:var(--accent)}
-  .chd{display:inline-block;border-radius:7px;padding:0 7px;font-weight:800;font-size:.85em;line-height:1.6;background:#5a4f66;color:#fff;border:2px solid transparent;white-space:nowrap}
-  .chd.carry{opacity:.5}
-  .chd.on{border-color:#fff;transform:scale(1.18);opacity:1}
+  .app{display:flex;flex-direction:column;gap:10px;padding:10px 16px;min-height:100dvh}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+  .top h1{font-size:1.25rem;white-space:nowrap}
+  .tabs{display:flex;gap:4px;flex:1;overflow-x:auto}
+  .tabs button{background:transparent;border-color:transparent;padding:8px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+  .tabs button[aria-selected=true]{background:var(--panel2);color:var(--text);border-color:var(--line)}
+  .view{display:none;flex:1;min-height:0}
+  .view.on{display:block}
+  .view.on.play{display:grid}
+  .view.play:not(.on){display:none}
+  @media (orientation:landscape) and (min-width:640px) and (max-height:500px){
+    .app{padding:6px 10px;gap:6px}.play{gap:6px}
+    .top{flex-wrap:nowrap;gap:8px}.top h1,.top .meter{display:none}.tabs button{padding:6px 10px;font-size:.9rem}
+    .play .g-strum{display:none}
+    .view.on.play{grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "now sheet" "lane lane" "frets frets"}
+    .play .g-now,.play .box{min-height:0}.play .g-now{height:auto;align-self:stretch;overflow:hidden;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+    .play .box{padding:2px 12px;overflow:hidden}
+    .play .box.big .name{font-size:2.4rem;line-height:1.05}.play .box.next .name{font-size:1.5rem;line-height:1.05}
+    .play .box .where{font-size:.8rem}.play .box .eyebrow{font-size:.62rem}
+    .play canvas#lane{height:36px}.play .fret{padding:1px 2px;min-height:0}.play .fret small{display:none}
+    .play .g-head{flex-wrap:nowrap}.play .g-head .row{flex-wrap:nowrap}.play #keyLine{display:none}.play .songline{font-size:.95rem}
+    .play .g-head button,.play .quick summary{padding:6px 10px;font-size:.82rem;white-space:nowrap}
+    .sl{font-size:calc(1.25rem*var(--fs,1));padding:3px 0}
+  }
+  @media (orientation:landscape) and (min-width:640px) and (max-height:385px){.play .box .where{display:none}}
+  @media (max-width:819px) and (orientation:portrait){.top .tabs{order:9;flex:1 1 100%}.top .meter{display:none}}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;align-items:start}
   .strum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:8px}
   .slot{background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:4px 0 3px;text-align:center;display:flex;flex-direction:column}
   .slot .ar{font-size:clamp(1.4rem,4.5vw,2.1rem);line-height:1.05;font-weight:800}
@@ -114,19 +119,94 @@ button.small{padding:8px 12px;font-size:.9rem}
   .c1{background:var(--t1);color:#fff}.c2{background:var(--t2);color:#fff}.c3{background:var(--t3);color:#fff}.c4{background:var(--t4);color:#fff}
   .c5{background:var(--t5);color:#06222b}.c6{background:var(--t6);color:#2b2400}.c7{background:var(--t7);color:#33072a}
   @media (max-width:560px){.box{min-height:96px}}
+  .sheet,.ph{background:var(--panel2);border-radius:14px;padding:8px 18px;position:relative}
+  .sheet{max-height:46vh;overflow-y:auto;overflow-x:hidden}
+  .ph{display:flex;flex-direction:column;justify-content:center;gap:10px;font-size:1.05rem;min-height:120px}
+  .ph p{margin:0;max-width:60ch}
+  .sl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 .4em;padding:6px 0;opacity:.6;font-size:calc(1.45rem*var(--fs,1))}
+  .sl.cur{opacity:1;font-weight:700}
+  .sl.past{opacity:.35}
+  .sl .tag{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);align-self:center;margin-right:.7em;font-weight:600}
+  .sw{display:inline-flex;flex-direction:column;align-items:flex-start}
+  .sw .cb{display:flex;gap:3px;min-height:1.75em;margin-bottom:1px;align-items:flex-end}
+  .sw.sung .tx{color:var(--accent)}
+  .chd{display:inline-block;border-radius:7px;padding:0 7px;font-weight:800;font-size:.85em;line-height:1.6;background:#5a4f66;color:#fff;border:2px solid transparent;white-space:nowrap}
+  .chd.carry{opacity:.5}
+  .chd.on{border-color:#fff;transform:scale(1.15);opacity:1}
+  .capo{background:#fff;color:#16121b;border-color:#fff;font-weight:800;padding:4px 12px;font-size:1.05rem;margin-right:8px}
+  .chd.ap,.box.ap{border:2px dashed #fff}
+  .play{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "now" "strum" "sheet" "lane" "frets"}
+  .g-head{grid-area:head}.g-now{grid-area:now}.g-strum{grid-area:strum}.g-sheet{grid-area:sheet;min-height:0;display:flex;flex-direction:column}.g-lane{grid-area:lane}.g-frets{grid-area:frets}
+  .g-sheet>*{flex:1}
+  .g-sheet .sheet{min-height:0}
+  canvas#lane{height:64px}
+  .fret{padding:5px 2px 4px}
+  .quick{position:relative}
+  .quick summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:8px 12px;font-size:.9rem}
+  .quick summary::-webkit-details-marker{display:none}
+  .quick>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(340px,86vw);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  @media (orientation:landscape) and (min-width:640px){
+    .app{height:100dvh}.view{overflow-y:auto}
+    .view.on.play{display:grid;overflow:hidden;grid-template-columns:minmax(300px,34%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;
+      grid-template-areas:"head head" "now sheet" "strum sheet" "lane lane" "frets frets"}
+    .play .nowrow{grid-template-columns:1fr;gap:8px}
+    .play .box{min-height:0;padding:6px 16px}
+    .play .box.big .name{font-size:clamp(2.6rem,11vh,5.4rem)}
+    .play .box.next .name{font-size:clamp(1.6rem,6vh,3rem)}
+    .play .sheet{max-height:none}
+    .play .g-strum .slot .ar{font-size:1.5rem}
+  }
+  .edsheet{max-height:52vh;overflow:auto;background:var(--panel2);border-radius:12px;padding:6px 14px}
+  .edsheet .sl{opacity:1;font-size:1.15rem;padding:3px 0}
+  .edsheet button.chd{cursor:pointer;padding:0 9px;line-height:1.9}
+  .edsheet .tx{cursor:pointer;border-radius:5px;padding:0 2px;background:none;border:0;text-align:left}
+  .edsheet .tx:hover{background:#3a3046}
+  .edsheet .chd.sel{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
+  .assign{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+  .asg{border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .asg span{font-weight:700;font-size:.85rem}
+  .asg select{width:100%;background:rgba(0,0,0,.35);color:#fff;border-color:rgba(255,255,255,.35)}
+  .songgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:.85rem;color:var(--muted)}
+  .field input,.field select{width:100%}
+  textarea{width:100%}
+  @media (max-width:560px){.box{min-height:96px}}
   </style>
-  <section class="panel stage" aria-live="off">
-    <div class="row between"><span class="songline" id="songLine"></span><span class="note" id="keyLine" style="margin:0"></span></div>
-    <div class="row">
-      <button class="primary" id="btnMic">Ouvir e aprender a música</button>
-      <button class="primary" id="btnPlay" disabled>Tocar com a música</button>
-      <button id="btnDemo">Experimentar sem microfone</button>
-      <button class="small" id="btnEarlier" hidden>Acordes mais cedo</button>
-      <button class="small" id="btnLater" hidden>Acordes mais tarde</button>
-      <button class="small" id="btnLyEarlier" hidden>Letra mais cedo</button>
-      <button class="small" id="btnLyLater" hidden>Letra mais tarde</button>
+  <header class="top">
+    <h1>Guitar Hero <span>by EP Style</span><sup>™</sup></h1>
+    <nav class="tabs" role="tablist" aria-label="Áreas da aplicação">
+      <button role="tab" data-v="tocar" aria-selected="true">Tocar</button>
+      <button role="tab" data-v="acordes" aria-selected="false">Acordes</button>
+      <button role="tab" data-v="letra" aria-selected="false">Letra</button>
+      <button role="tab" data-v="musicas" aria-selected="false">Músicas e Spotify</button>
+      <button role="tab" data-v="ajuda" aria-selected="false">Ajuda</button>
+    </nav>
+    <span class="status" id="status" role="status"><i></i><span id="statusTxt">Parado</span></span>
+    <div class="meter" role="img" aria-label="Volume captado pelo microfone" title="Volume captado pelo microfone"><b id="meter"></b></div>
+    <button class="small" id="btnFull">Ecrã inteiro</button>
+  </header>
+  <div class="msg" id="msg" role="alert"></div>
+  <noscript><div class="msg show">Esta aplicação precisa de JavaScript ativo no navegador para funcionar.</div></noscript>
+
+  <main class="view play on" id="v-tocar">
+    <div class="g-head row between">
+      <div style="min-width:0"><button class="capo" id="capo" hidden></button> <span class="songline" id="songLine"></span> <span class="note" id="keyLine" style="margin:0"></span></div>
+      <div class="row">
+        <button class="primary small" id="btnMic">Ouvir e aprender a música</button>
+        <button class="primary small" id="btnPlay" disabled>Tocar com a música</button>
+        <details class="quick" id="quick"><summary>Ajustes</summary><div>
+          <button class="small" id="btnEarlier" hidden>Acordes mais cedo</button>
+          <button class="small" id="btnLater" hidden>Acordes mais tarde</button>
+          <button class="small" id="btnLyEarlier" hidden>Letra mais cedo</button>
+          <button class="small" id="btnLyLater" hidden>Letra mais tarde</button>
+          <button class="small" id="btnFsDown">Letra mais pequena</button>
+          <button class="small" id="btnFsUp">Letra maior</button>
+          <span class="note" id="adjNote" style="grid-column:1/-1;margin:0"></span>
+        </div></details>
+      </div>
     </div>
-    <div class="nowrow">
+    <div class="g-now nowrow">
       <div class="box big" id="boxNow">
         <span class="eyebrow" id="nowLbl">Acorde atual</span>
         <span class="name" id="nowName">…</span>
@@ -139,10 +219,10 @@ button.small{padding:8px 12px;font-size:.9rem}
         <span class="where" id="nextWhere"></span>
       </div>
     </div>
-    <div id="strumWrap" hidden>
+    <div class="g-strum"><div id="strumWrap" hidden>
       <div class="row between">
         <h2 style="margin:0" id="strumTitle">Ritmo sugerido</h2>
-        <select id="pattern" aria-label="Padrão de batida" class="small">
+        <select id="pattern" aria-label="Padrão de batida" style="padding:5px 8px;font-size:.85rem">
           <option value="auto">Escolha automática</option>
           <option value="simple">Só para baixo</option>
           <option value="universal">Batida universal</option>
@@ -151,45 +231,80 @@ button.small{padding:8px 12px;font-size:.9rem}
         </select>
       </div>
       <div class="strum" id="strum"></div>
+    </div></div>
+    <div class="g-sheet">
+      <div class="sheet" id="sheet" hidden></div>
+      <div class="ph" id="ph"><p id="stageNote"></p><p class="note" id="playNote"></p>
+        <div class="row"><button class="small" id="goChords" hidden>Colar acordes da internet</button><button class="small" id="goSpotify" hidden>Ligar ao Spotify</button></div></div>
     </div>
-    <div class="sheet" id="sheet" hidden></div>
-    <canvas id="lane" height="84" aria-hidden="true"></canvas>
-    <p class="note" id="laneCap" style="margin:-6px 0 0"></p>
-    <div>
-      <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
-      <div class="frets" id="frets"></div>
-    </div>
-    <label class="note" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="autoChk" style="width:20px;height:20px;padding:0"> Aprender automaticamente as músicas novas que tocarem no Spotify</label>
-    <p class="note" id="stageNote"></p>
-  </section>
+    <canvas class="g-lane" id="lane" height="64" aria-hidden="true"></canvas>
+    <div class="g-frets frets" id="frets"></div>
+  </main>
 
-  <style>
-  .songgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-  .field{display:flex;flex-direction:column;gap:5px}
-  .field label{font-size:.85rem;color:var(--muted)}
-  .field input,.field select{width:100%}
-  </style>
-  <section class="panel">
-    <h2>Música</h2>
-    <div class="songgrid">
-      <div class="field"><label for="libSel">Músicas já aprendidas</label><select id="libSel"></select></div>
-      <div class="field"><label for="title">Título</label><input id="title" maxlength="120" autocomplete="off"></div>
-      <div class="field"><label for="artist">Artista</label><input id="artist" maxlength="120" autocomplete="off"></div>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button id="btnNew" class="small">Nova música</button>
-      <button id="btnDel" class="small" hidden>Apagar esta música</button>
-    </div>
-  </section>
+  <main class="view" id="v-acordes"><div class="cols">
+    <section class="panel">
+      <h2>Corrigir os acordes</h2>
+      <p class="note" id="edInfo" style="margin:0 0 10px"></p>
+      <div class="row" id="edBar" style="margin-bottom:10px">
+        <select id="edChord" aria-label="Novo acorde"></select>
+        <button class="small" id="edOne">Trocar só este</button>
+        <button class="small" id="edAll">Trocar em toda a música</button>
+        <button class="small" id="edPrev">Mais cedo</button>
+        <button class="small" id="edNext">Mais tarde</button>
+        <button class="small" id="edAdd">Acrescentar a seguir</button>
+        <button class="small" id="edDel">Apagar</button>
+      </div>
+      <div class="edsheet" id="edSheet"></div>
+      <div class="row" style="margin-top:10px"><button class="small" id="edReset" hidden>Repor os acordes detetados</button><span class="note" style="margin:0" id="edNote"></span></div>
+    </section>
+    <div style="display:grid;gap:12px">
+    <section class="panel">
+      <h2>Cores e acordes da guitarra</h2>
+      <p class="note" style="margin:0 0 12px">Cada cor corresponde sempre ao mesmo acorde, em todas as músicas, com os acordes de fábrica da guitarra. Só precisa de mexer aqui se tiver mudado os acordes no Easy Chord da aplicação da Aeroband.</p>
+      <div class="assign" id="assign"></div>
+      <p class="note" id="assignNote"></p>
+      <button class="small" id="asgReset" hidden>Repor os acordes de fábrica</button>
+    </section>
+    <section class="panel">
+      <h2>Usar acordes da internet</h2>
+      <p class="note" style="margin:0 0 10px">Procure a música num site de acordes, copie o texto com a letra e os acordes e cole-o aqui. A aplicação lê apenas o texto e coloca cada acorde na palavra certa, com os tempos da letra. Não descarregue ficheiros nem instale nada que esses sites proponham.</p>
+      <div class="row" style="margin-bottom:8px"><a class="btnlink" id="chSearch" target="_blank" rel="noopener noreferrer" style="background:var(--accent);color:var(--accent-ink)">Procurar os acordes desta música</a></div>
+      <textarea id="chText" rows="8" maxlength="30000" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace" placeholder="C              G&#10;Uma linha da letra com acordes por cima"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary small" id="chUse">Usar estes acordes</button><button class="small" id="trDown">Baixar meio tom</button><button class="small" id="trUp">Subir meio tom</button></div>
+      <p class="note" id="chNote"></p>
+    </section></div>
+  </div></main>
 
-  <section class="panel">
-    <h2>Spotify</h2>
-    <p class="note" id="spNow" style="margin:0 0 10px">A ligação ao Spotify ainda não foi estabelecida.</p>
-    <div class="row">
-      <a id="spLogin" class="btnlink" rel="noopener noreferrer" hidden>Ligar ao Spotify</a>
-      <button id="spOut" class="small" hidden>Desligar do Spotify</button>
-    </div>
-    <p class="note" id="spotifyNote"></p>
+  <main class="view" id="v-letra"><section class="panel">
+    <h2>Letra</h2>
+    <p class="note" style="margin:0 0 10px">A letra é procurada automaticamente na base de dados aberta LRCLIB, a partir do título e do artista. Quando a letra traz o tempo de cada linha, acompanha a música, ao passo que, sem tempos, fica apenas visível para consulta. Também pode colar aqui uma letra sua.</p>
+    <textarea id="lyrics" rows="14" maxlength="20000" placeholder="[00:12.50] Primeira linha da letra"></textarea>
+    <div class="row" style="margin-top:8px"><button class="small" id="btnLyFind">Procurar a letra</button><button class="small" id="btnLySave">Guardar a letra nesta música</button><span class="note" id="lyNote" style="margin:0"></span></div>
+  </section></main>
+
+  <main class="view" id="v-musicas"><div class="cols">
+    <section class="panel">
+      <h2>Música</h2>
+      <div class="songgrid">
+        <div class="field"><label for="libSel">Músicas já aprendidas</label><select id="libSel"></select></div>
+        <div class="field"><label for="title">Título</label><input id="title" maxlength="120" autocomplete="off"></div>
+        <div class="field"><label for="artist">Artista</label><input id="artist" maxlength="120" autocomplete="off"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnNew" class="small">Nova música</button>
+        <button id="btnDel" class="small" hidden>Apagar esta música</button>
+        <button id="btnDemo" class="small">Experimentar sem microfone</button>
+      </div>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="autoChk" style="width:20px;height:20px;padding:0"> Aprender automaticamente as músicas novas que tocarem no Spotify</label>
+    </section>
+    <section class="panel">
+      <h2>Spotify</h2>
+      <p class="note" id="spNow" style="margin:0 0 10px">A ligação ao Spotify ainda não foi estabelecida.</p>
+      <div class="row">
+        <a id="spLogin" class="btnlink" rel="noopener noreferrer" hidden>Ligar ao Spotify</a>
+        <button id="spOut" class="small" hidden>Desligar do Spotify</button>
+      </div>
+      <p class="note" id="spotifyNote"></p>
     <details style="margin-top:10px">
       <summary class="note" style="cursor:pointer">Configuração da ligação (só é necessária uma vez)</summary>
       <ol class="note" style="padding-left:20px">
@@ -202,47 +317,29 @@ button.small{padding:8px 12px;font-size:.9rem}
         <button id="spSave" class="small">Guardar</button>
       </div>
     </details>
-  </section>
+    </section>
+  </div></main>
 
-  <style>
-  .assign{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
-  .asg{border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
-  .asg span{font-weight:700;font-size:.85rem}
-  .asg select{width:100%;background:rgba(0,0,0,.35);color:#fff;border-color:rgba(255,255,255,.35)}
-  </style>
-  <section class="panel">
-    <h2>Acordes a configurar na guitarra</h2>
-    <p class="note" style="margin:0 0 12px">Na aplicação da Aeroband, em Free Play, abra o Easy Chord e atribua a cada traste o acorde indicado abaixo, para que a cor do ecrã corresponda ao som do traste. A distribuição segue a função de cada acorde no tom da música, do 1.º ao 6.º traste, pelo que duas músicas no mesmo tom usam, em regra, a mesma configuração da guitarra. Se preferir outra distribuição, pode alterá-la aqui.</p>
-    <div class="assign" id="assign"></div>
-    <p class="note" id="assignNote"></p>
-  </section>
-
-  <section class="panel">
-    <h2>Letra (opcional)</h2>
-    <p class="note" style="margin:0 0 10px">A letra é procurada automaticamente na base de dados aberta LRCLIB, a partir do título e do artista. Quando a letra traz o tempo de cada linha, acompanha a música, ao passo que, sem tempos, fica apenas visível para consulta. Também pode colar aqui uma letra sua.</p>
-    <textarea id="lyrics" rows="5" style="width:100%" maxlength="20000" placeholder="[00:12.50] Primeira linha da letra"></textarea>
-    <div class="row" style="margin-top:8px"><button class="small" id="btnLyFind">Procurar a letra</button><button class="small" id="btnLySave">Guardar a letra nesta música</button><span class="note" id="lyNote" style="margin:0"></span></div>
-  </section>
-
-  <section class="panel">
+  <main class="view" id="v-ajuda"><section class="panel">
     <h2>Como usar</h2>
     <ol class="note" style="padding-left:20px;margin:0">
-      <li>Abra esta página no Chrome do tablet ou do computador e, na secção «Spotify», faça a ligação à sua conta.</li>
+      <li>Abra esta página no Chrome do tablet ou do computador e, na área «Músicas e Spotify», faça a ligação à sua conta.</li>
       <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify, com o altifalante perto do aparelho em que esta página está aberta. Com o Spotify ligado, a escuta termina sozinha no fim da música, ao passo que, sem essa ligação, terá de carregar em «Parar».</li>
-      <li>Configure o Easy Chord da guitarra com os acordes que aparecem na secção «Acordes a configurar na guitarra».</li>
+      <li>Acerte o capo da guitarra com o valor indicado junto ao título da música, com os botões CAPO+ e CAPO− da própria guitarra. As cores não mudam de música para música, porque o verde é sempre C, o azul é sempre Dm e assim por diante, e é o capo que leva a guitarra para o tom da gravação.</li>
       <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra e as setas do ritmo sugerido. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
-    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página só comunica com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
+    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
+    <p class="note">Na área «Tocar», a barra colorida desloca-se para a esquerda, e o acorde a tocar em cada momento é o que está sobre a linha branca. Enquanto a aplicação aprende uma música, a barra é cinzenta e mostra apenas os acordes já ouvidos.</p>
   </section>
-  <footer class="row between note" style="border-top:1px solid var(--line);padding-top:12px;max-width:none">
+  <footer class="row between note" style="padding-top:12px;max-width:none">
     <span><b style="color:var(--text)">EP <span style="color:var(--accent)">Style</span>™</b> &nbsp;© 2026 EP Style. Todos os direitos reservados.</span>
     <span>Guitar Hero by EP Style™</span>
-  </footer>
+  </footer></main>
 </div>
 
 <script id="core">
 /* ===== Núcleo de análise, sem dependência da página ===== */
-const CHORD_LABEL = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B','Cm','C#m','Dm','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm'];
+const CHORD_LABEL = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B','Cm','C#m','Dm','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm','Cdim','C#dim','Ddim','Ebdim','Edim','Fdim','F#dim','Gdim','G#dim','Adim','Bbdim','Bdim'];
 
 function specToChroma(db, sampleRate, fftSize){
   const binHz = sampleRate/fftSize, N = 60, e = new Float32Array(N);
@@ -324,13 +421,25 @@ function detectKey(dur){
   }
   return best;
 }
-/* Trastes por função: 1.º = I, 2.º = ii, 3.º = iii, 4.º = IV, 5.º = V, 6.º = vi; os acordes de fora do tom ocupam o 7.º e depois os graus não usados. */
-function assignFrets(used, key){
-  const a = degreesOf(key).concat([-1]);
-  const extra = used.filter(c=>!a.includes(c));
-  const free = [6,2,1,5,3,4,0].filter(i=> i===6 || !used.includes(a[i]));
-  extra.forEach((c,j)=>{ if (j<free.length) a[free[j]]=c; });
-  return a;
+/* Acordes de fábrica da guitarra, do 1.º ao 7.º traste: C, Dm, Em, F, G, Am e Bdim. */
+const FACTORY = [0,14,16,5,7,21,35];
+const notesOf = c => [c%12, (c%12+(c<12?4:3))%12, (c%12+(c<24?7:6))%12];
+const shiftC = (c,k) => c-c%12+(((c%12)+k)%12+12)%12;
+/* Traste cujo acorde soa mais próximo de um acorde que a guitarra não tem. */
+function nearFret(c, guitar){
+  const a=notesOf(c); let best=-1, bs=-1e9;
+  guitar.forEach((g,i)=>{ if (g<0) return; const b=notesOf(g); let s = g<24 && g%12===c%12 ? 0.5 : 0;
+    b.forEach(n=>{ if (a.includes(n)) s+=2; else if (a.some(m=>(m-n+12)%12===1 || (n-m+12)%12===1)) s-=1; });
+    if (s>bs){ bs=s; best=i; } });
+  return best;
+}
+/* As cores nunca mudam de acorde: é o capo que leva a guitarra para o tom da música. Escolhe o capo com que os sete acordes cobrem mais tempo da canção. */
+function planSong(segs, key, guitar){
+  const d={}; let tot=0; segs.forEach(g=>{ const x=g.t1-g.t0; d[g.c]=(d[g.c]||0)+x; tot+=x; });
+  let k0=0, bs=-1;
+  for (let k=0;k<12;k++){ let s = k===key ? 0.02*tot : 0; for (const c in d) if (guitar.includes(shiftC(+c,-k))) s+=d[c]; if (s>bs+1e-9){ bs=s; k0=k; } }
+  const map=[]; for (let c=0;c<36;c++){ const x=shiftC(c,-k0), f=guitar.indexOf(x), n = f>=0 ? f : nearFret(x,guitar); map.push({f:n, c:n>=0?guitar[n]:x, orig:x, ap:f<0}); }
+  return {capo:k0>6?k0-12:k0, map, ap:Object.keys(d).map(Number).filter(c=>map[c].ap).sort((a,b)=>d[b]-d[a]), share:tot?Object.keys(d).reduce((a,c)=>a+(map[c].ap?0:d[c]),0)/tot:1};
 }
 /* Limpa a sequência ouvida, junta-a ao que já estava aprendido e distribui os acordes pelos trastes. */
 function finalizeSong(raw, prior, lag){
@@ -371,7 +480,7 @@ function finalizeSong(raw, prior, lag){
   }
   if (!out.length || (out.length<2 && out[0].t1-out[0].t0<5)) return null;
   const vi = (key+9)%12+12;
-  return {segs:out, assign:assignFrets(top,key), key, minor:(dur[vi]||0)>1.3*(dur[key]||0), used:top};
+  return {segs:out, key, minor:(dur[vi]||0)>1.3*(dur[key]||0), used:top};
 }
 
 /* Estima o andamento (BPM) a partir da curva de ataques sonoros, amostrada a intervalos regulares. */
@@ -453,6 +562,93 @@ function cleanNotes(F){
   }
   return out;
 }
+/* Lê o nome de um acorde e reduz-o a maior, menor ou diminuto, que é o que a guitarra e o ecrã usam. */
+const CH_RE = /^\(?([A-G])([#b♯♭]?)(maj|min|dim|aug|sus|add|m|M|\+|°|º|ø)?[0-9a-zA-Z#b♯♭+°ºø()\-]*(?:\/[A-G][#b♯♭]?)?\)?\*?$/;
+function chordOf(w){
+  const m = String(w).match(CH_RE); if (!m) return -1;
+  const tail = String(w).replace(/[()*]/g,'').slice(m[1].length+m[2].length).replace(/\/.*$/,'');
+  if (tail && !/^(maj|min|dim|aug|sus|add|no|omit|alt|[mM]|[0-9]|[#b♯♭+°ºø\-(),])+$/.test(tail)) return -1;
+  const r = ({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]] + (/[#♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? 11 : 0))%12;
+  return /^(dim|°|º|ø|(m|min|-)7?\(?b5)/.test(tail.replace('♭','b')) ? r+24 : /^(min|m(?!aj)|-)/.test(tail) ? r+12 : r;
+}
+/* Lê uma folha copiada de um site de acordes, com os acordes por cima da letra ou entre parênteses retos no meio dela. */
+function parseChordSheet(txt){
+  const rows=[]; let held=null, capo=0;
+  const words = s => { const o=[]; s.replace(/\S+/g,(w,i)=>{ o.push({w,i}); return w; }); return o; };
+  const flush = () => { if (held){ rows.push({words:[], chords:held.map(c=>({c:c.c,at:-1}))}); held=null; } };
+  for (const line0 of String(txt||'').replace(/\t/g,'    ').split(/\r?\n/)){
+    const line = line0.replace(/\{[^}]*\}/g,'').replace(/\s+$/,''), cp = line0.match(/capo\D{0,14}(\d{1,2})/i);
+    if (cp && +cp[1]<12){ capo=+cp[1]; continue; }
+    if (!line.trim()){ continue; }
+    const inline = [...line.matchAll(/\[([^\]]+)\]/g)].filter(m=>chordOf(m[1])>=0);
+    if (inline.length){
+      flush(); let clean='', pos=[], last=0;
+      for (const m of line.matchAll(/\[([^\]]+)\]/g)){ clean+=line.slice(last,m.index); const c=chordOf(m[1]); if (c>=0) pos.push({c,i:clean.length}); last=m.index+m[0].length; }
+      clean+=line.slice(last); rows.push(mk(clean,pos)); continue;
+    }
+    if (/^\s*[\[(<].*[\])>]:?\s*$/.test(line) || /^\s*(verse|chorus|bridge|intro|outro|solo|refr[aã]o|estrofe|ponte)\b[^a-z]*$/i.test(line)){ flush(); continue; }
+    const tk = words(line).filter(t=>!/^(\||-+|\/+|%|\.+|x\d+|\d+x|\(x\d+\)|N\.?C\.?|:?\|+:?)$/i.test(t.w)), cs = tk.map(t=>({c:chordOf(t.w.replace(/^\|+|\|+$/g,'')),i:t.i}));
+    if (tk.length && cs.every(c=>c.c>=0)){ flush(); held=cs; continue; }
+    if (/^[eBGDAE]\|/.test(line.trim())) continue;
+    rows.push(mk(line, held||[])); held=null;
+  }
+  flush();
+  function mk(text,pos){ const ws=words(text); return {words:ws.map(w=>w.w), chords:pos.map(p=>{ let at=ws.findIndex(w=>w.i+w.w.length>p.i); return {c:p.c, at}; })}; }
+  return {rows, capo};
+}
+const plainWord = w => w.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+/* Coloca os acordes de uma folha nos tempos da letra, alinhando as palavras das duas versões. */
+function timeSheet(sheet, timed, dur, guide, per, beat0){
+  const lines=[]; timed.forEach((l,i)=>{ if (!l.text) return; const next = i+1<timed.length ? timed[i+1].t : l.t+5, ws=l.text.split(/\s+/).filter(Boolean), gap=next-l.t, sung = gap<=ws.length+2 ? 0.85*gap : Math.max(1.2,ws.length*0.42+0.4), tot=ws.reduce((a,w)=>a+w.length+1,0); let acc=0;
+    lines.push({t:l.t, end:l.t+sung, next, w:ws.map(w=>{ const t=l.t+sung*acc/tot; acc+=w.length+1; return {k:plainWord(w),t}; })}); });
+  const W=[]; lines.forEach((l,li)=>l.w.forEach((w,wi)=>W.push({k:w.k,t:w.t,li,wi})));
+  const V=[]; sheet.rows.forEach((r,ri)=>r.words.forEach((w,wi)=>V.push({k:plainWord(w),ri,wi})));
+  const n=W.length, m=V.length; if (!n || !m || n*m>4e6) return null;
+  const D=Array.from({length:n+1},()=>new Int16Array(m+1));
+  for (let i=n-1;i>=0;i--) for (let j=m-1;j>=0;j--) D[i][j] = W[i].k && W[i].k===V[j].k ? D[i+1][j+1]+1 : Math.max(D[i+1][j],D[i][j+1]);
+  const hit=new Int32Array(m).fill(-1); let i=0,j=0,ok=0; while (i<n && j<m){ if (W[i].k && W[i].k===V[j].k){ hit[j]=i; ok++; i++; j++; } else if (D[i+1][j]>=D[i][j+1]) i++; else j++; }
+  if (ok < 0.35*Math.min(n,m)) return null;
+  const base=[]; let b=0; sheet.rows.forEach((r,ri)=>{ base[ri]=b; b+=r.words.length; });
+  const ev=[], got=new Set(); let lastEnd=0; const wait=[];
+  const spread = (cs,a,z) => cs.forEach((c,q)=>ev.push({c:c.c,t:a+(z-a)*q/cs.length}));
+  sheet.rows.forEach((r,ri)=>{
+    if (!r.words.length){ wait.push(...r.chords); return; }
+    const hs=[]; r.words.forEach((w,wi)=>{ const x=hit[base[ri]+wi]; if (x>=0) hs.push([wi,x]); });
+    if (hs.length < Math.max(1,r.words.length*0.4)){ return; }
+    const at = wi => { let p=null,q=null; for (const h of hs){ if (h[0]<=wi) p=h; if (h[0]>=wi && !q) q=h; } if (p && q) return p===q ? W[p[1]].t : W[p[1]].t+(W[q[1]].t-W[p[1]].t)*(wi-p[0])/(q[0]-p[0]); const z=p||q; return Math.max(0, W[z[1]].t+(wi-z[0])*0.35); };
+    const start = at(0), endL = lines[W[hs[hs.length-1][1]].li];
+    if (wait.length){ spread(wait.splice(0), lastEnd, Math.max(lastEnd+0.5,start)); }
+    r.chords.filter(c=>c.at>=0).forEach(c=>ev.push({c:c.c,t:at(c.at)}));
+    const tail = r.chords.filter(c=>c.at<0); if (tail.length){ const a=endL.end, z=Math.max(a+0.6,endL.next); tail.forEach((c,q)=>ev.push({c:c.c,t:a+(z-a)*(q+0.3)/(tail.length+0.3)})); }
+    hs.forEach(h=>got.add(W[h[1]].li)); lastEnd=endL.end;
+  });
+  if (wait.length && dur>lastEnd) spread(wait, lastEnd, dur);
+  /* Uma linha repetida que não veio escrita na folha, como um refrão, recebe os acordes da linha igual. */
+  const sig = l => l.w.map(w=>w.k).join(' ');
+  lines.forEach((l,li)=>{ if (got.has(li)) return; const o=lines.findIndex((x,xi)=>got.has(xi) && sig(x)===sig(l)); if (o<0) return; const x=lines[o], f=(l.next-l.t)/Math.max(0.5,x.next-x.t); ev.filter(e=>!e.cp && e.t>=x.t-0.2 && e.t<x.next-0.2).forEach(e=>ev.push({c:e.c,t:l.t+(e.t-x.t)*Math.min(1.5,f),cp:1})); got.add(li); });
+  if (!ev.length) return null;
+  /* Encosta cada mudança ao acorde ouvido mais próximo ou, na falta dele, ao tempo da música. */
+  ev.forEach(e=>{ e.t=Math.max(0,e.t+(sheet.shift||0)); if (guide && guide.length){ let g=null; guide.forEach(x=>{ if (x.c===e.c && Math.abs(x.t0-e.t)<1.2 && (!g || Math.abs(x.t0-e.t)<Math.abs(g.t0-e.t))) g=x; }); if (g){ e.t=g.t0; return; } } if (per>0) e.t=Math.max(0,beat0+Math.round((e.t-beat0)/per)*per); });
+  ev.sort((a,b)=>a.t-b.t);
+  /* Onde a folha não diz nada, ficam os acordes ouvidos. */
+  if (guide && guide.length){ lines.forEach((l,li)=>{ if (!got.has(li)) guide.filter(g=>g.t0>=l.t-0.3 && g.t0<l.next-0.3).forEach(g=>ev.push({c:g.c,t:g.t0})); }); const f=ev[0].t; guide.filter(g=>g.t0<f-0.3).forEach(g=>ev.push({c:g.c,t:g.t0})); ev.sort((a,b)=>a.t-b.t); }
+  return {segs:tidySegs(ev.map(e=>({c:e.c,t0:e.t,t1:e.t+4})), Math.max(dur||0, ev[ev.length-1].t+2)), match:ok/Math.min(n,m), lines:got.size, total:lines.length};
+}
+/* Muitas folhas vêm escritas noutro tom. Procura quantos meios tons as separam dos acordes ouvidos na gravação. */
+function sheetShift(segs, guide){
+  const sc=new Array(12).fill(0), A=new Array(36).fill(0), B=new Array(36).fill(0);
+  segs.forEach(a=>guide.forEach(b=>{ const o=Math.min(a.t1,b.t1)-Math.max(a.t0,b.t0); if (o>0 && a.c-a.c%12===b.c-b.c%12) sc[((b.c-a.c)%12+12)%12]+=o; }));
+  /* Conta também o tempo total de cada acorde, para que uma mudança fora do sítio não troque o tom. */
+  segs.forEach(a=>{ A[a.c]+=a.t1-a.t0; }); guide.forEach(b=>{ B[b.c]+=b.t1-b.t0; });
+  for (let k=0;k<12;k++) for (let c=0;c<36;c++) sc[k]+=Math.min(A[c],B[shiftC(c,k)]);
+  const k=sc.indexOf(Math.max(...sc)); return sc[k]>1.25*sc[0] ? k : 0;
+}
+/* Ordena os acordes, junta os repetidos e faz cada um durar até ao seguinte. */
+function tidySegs(segs, end){
+  const o=[]; segs.slice().sort((a,b)=>a.t0-b.t0).forEach(g=>{ const l=o[o.length-1]; if (l && g.t0-l.t0<0.05){ l.c=g.c; return; } if (l && l.c===g.c) return; o.push({c:g.c,t0:g.t0,t1:g.t1}); });
+  o.forEach((g,i)=>{ g.t1 = i+1<o.length ? o[i+1].t0 : Math.max(g.t0+0.2,end); }); return o;
+}
+
 /* Decide o acorde de cada tempo da música, a partir do som médio desse tempo, preferindo os acordes do tom
    e as mudanças no primeiro tempo do compasso. Devolve os segmentos, o primeiro tempo do compasso e a nitidez da captação. */
 function decodeBeats(F, g, key){
@@ -518,7 +714,7 @@ function parseLyrics(txt){
   return {timed, plain};
 }
 
-if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,assignFrets,estimateTempo,beatGrid,alignBeats,decodeBeats,cleanNotes};
+if (typeof module!=='undefined') module.exports={CHORD_LABEL,specToChroma,matchChord,ChordTracker,finalizeSong,parseLyrics,detectKey,FACTORY,planSong,nearFret,estimateTempo,beatGrid,alignBeats,decodeBeats,cleanNotes,chordOf,parseChordSheet,timeSheet,sheetShift,tidySegs};
 </script>
 
 <script>
@@ -531,7 +727,7 @@ const DEMO_SHAPES = {7:[3,2,0,0,0,3], 2:[-1,-1,0,2,3,2], 16:[0,2,2,0,0,0], 0:[-1
 const GATE_DB = -55, STORE = 'guitar-hero-ep-style';
 const perf = () => performance.now()/1000;
 
-let lib = {songs:[], cur:null};
+let lib = {songs:[], cur:null, guitar:FACTORY.slice()};
 let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
 let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
 let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
@@ -594,15 +790,23 @@ function analyseListen(rw, fr, ot, ov, prior){
   return {fin, grid, bar0, clear};
 }
 function applyAnalysis(s, res){
-  const {fin, grid, bar0} = res, keep = s.assign && s.key===fin.key && fin.used.every(c=>s.assign.includes(c));
+  const {fin, grid, bar0} = res;
   if (grid){ s.bpm = Math.round(grid.bpm*100)/100; s.beatOk = grid.conf>=MIN_CONF; s.beat0 = bar0!=null ? bar0 : grid.beat0; }
-  s.segs = fin.segs; if (!keep) s.assign = fin.assign; s.key = fin.key; s.minor = fin.minor; s.clear = res.clear; s.algo = ALGO;
+  /* As correções feitas pela utilizadora não são apagadas por uma nova escuta. */
+  if (s.edited){
+    s.autoSegs = fin.segs;
+    /* O que a nova escuta aprendeu antes e depois da parte já conhecida junta-se às correções. */
+    if (s.src!=='folha'){ const a=s.segs[0].t0, b=s.segs[s.segs.length-1].t1, pre = a>4 ? fin.segs.filter(g=>g.t0<a-0.3) : [], pos = fin.segs.filter(g=>g.t1>b+0.5).map(g=>({c:g.c,t0:Math.max(g.t0,b),t1:g.t1}));
+      if (pre.length||pos.length) s.segs = tidySegs(pre.concat(s.segs,pos), Math.max(b, fin.segs[fin.segs.length-1].t1)); }
+  } else s.segs = fin.segs;
+  if (s.src!=='folha'){ s.key = fin.key; s.minor = fin.minor; }
+  s.clear = res.clear; s.algo = ALGO;
 }
 /* Quando o método melhora, as músicas já ouvidas são analisadas de novo a partir do resumo guardado. */
 async function upgradeSongs(){
   let done=false;
   for (const s of lib.songs){
-    if (!s.trackId || s.algo===ALGO) continue;
+    if (!s.trackId || s.algo===ALGO || s.src==='folha') continue;
     try{ const rec = await idb(st=>st.get(s.trackId)); if (!rec || rec.v!==2) continue;
       const res = analyseListen(rec.raw, unpackFrames(rec), rec.ot, rec.ov, null); if (res){ applyAnalysis(s,res); done=true; } }catch(e){}
   }
@@ -615,18 +819,19 @@ const mmss = t => Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 
 /* ===== Guardar e ler ===== */
 const okInt = (v,lo,hi) => Number.isInteger(v) && v>=lo && v<=hi;
+const okSegs = a => Array.isArray(a) && a.length>=1 && a.every(g=>g && okInt(g.c,0,35) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0);
 function validSong(s){
-  return s && typeof s.id==='string' && Array.isArray(s.segs) && s.segs.length>=1 && Array.isArray(s.assign) && s.assign.length===7
-    && s.segs.every(g=>g && okInt(g.c,0,23) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0)
-    && s.assign.every(c=>okInt(c,-1,23));
+  return s && typeof s.id==='string' && Array.isArray(s.segs) && s.segs.length>=1
+    && s.segs.every(g=>g && okInt(g.c,0,35) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0);
 }
 try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
-      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, assign:x.assign, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
-      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0}));
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
+      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0, edited:x.edited===true, src:x.src==='folha'?'folha':'', autoSegs:okSegs(x.autoSegs)?x.autoSegs:null}));
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
+    if (Array.isArray(s.guitar) && s.guitar.length===7 && s.guitar.every(c=>okInt(c,-1,35)) && s.guitar.some(c=>c>=0)) lib.guitar = s.guitar;
   }
 }catch(e){}
 function save(){ try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ setMsg('Não foi possível guardar neste navegador, pelo que as alterações se perdem ao fechar a página.'); } }
@@ -637,7 +842,13 @@ document.addEventListener('visibilitychange',()=>{ if (document.visibilityState=
 const song = () => lib.songs.find(s=>s.id===lib.cur) || null;
 const liveSync = () => { const s = song(); return !!(tok && sp && s && s.anchor!=null && s.trackId && sp.id===s.trackId); };
 function songT(){ const s = song(); if (mode==='replay' && liveSync()) return trackPos()-s.anchor+nudge; return perf()-t0; }
-const fretOf = c => { const s = song(); return s ? s.assign.indexOf(c) : -1; };
+/* Conversão da música aberta para as cores da guitarra, refeita só quando os acordes ou a guitarra mudam. */
+let planMemo={};
+function plan(){ const s=song(); if (!s) return null; const g=lib.guitar.join(); if (planMemo.segs!==s.segs || planMemo.g!==g || planMemo.key!==s.key) planMemo={segs:s.segs, g, key:s.key, p:planSong(s.segs,s.key,lib.guitar)}; return planMemo.p; }
+const seen = c => { const p=plan(); return p && c>=0 && c<36 ? p.map[c] : {f:-1,c,orig:c,ap:false}; };
+const fretOf = c => seen(c).f;
+const nameOf = c => CHORD_LABEL[seen(c).c];
+const signed = n => (n>0?'+':n<0?'−':'')+Math.abs(n);
 
 /* ===== Apresentação ===== */
 function setStatus(txt, live){ $('statusTxt').textContent=txt; $('status').classList.toggle('live',!!live); }
@@ -645,10 +856,11 @@ function setMsg(t){ $('msg').textContent=t||''; $('msg').classList.toggle('show'
 function paintBox(box, nameEl, whereEl, c){
   /* Durante a escuta, os acordes são provisórios e chegam atrasados, por isso não levam a cor do traste. */
   const live = mode==='mic'||mode==='demo', f = c<0 || live ? -1 : fretOf(c);
-  nameEl.textContent = c<0 ? '…' : CHORD_LABEL[c];
+  nameEl.textContent = c<0 ? '…' : live ? CHORD_LABEL[c] : nameOf(c);
+  box.classList.toggle('ap', f>=0 && seen(c).ap);
   box.style.background = f>=0 ? FRET_HEX[f] : '';
   box.style.color = f>=0 ? FRET_INK[f] : '';
-  whereEl.textContent = c<0 ? '' : f>=0 ? `${f+1}.º traste, ${FRET_PT[f]}` : live ? 'Acorde provisório, mostrado com cerca de 1 segundo de atraso' : 'Sem traste atribuído';
+  whereEl.textContent = c<0 ? '' : f>=0 ? `${f+1}.º traste, ${FRET_PT[f]}`+(seen(c).ap?', aproximado':'') : live ? 'Acorde provisório da gravação, mostrado com cerca de 1 segundo de atraso' : 'Sem traste atribuído';
 }
 function showNow(c, label, on){ $('nowLbl').textContent=label; paintBox($('boxNow'),$('nowName'),$('nowWhere'),c); $('boxNow').classList.toggle('on',!!on); }
 function showNext(c){ paintBox($('boxNext'),$('nextName'),$('nextWhere'),c); if (c<0) $('nextFill').style.width='0'; }
@@ -657,10 +869,10 @@ function markFrets(curC, nextC){
   [...$('frets').children].forEach((el,i)=>{ el.classList.toggle('cur',i===fc); el.classList.toggle('nx',i===fn && fn!==fc); });
 }
 function renderFrets(){
-  const s = song(), box = $('frets'); box.textContent='';
+  const box = $('frets'); box.textContent='';
   for (let i=0;i<7;i++){
     const d = document.createElement('div'); d.className='fret c'+(i+1);
-    const b = document.createElement('b'); b.textContent = s && s.assign[i]>=0 ? CHORD_LABEL[s.assign[i]] : '·';
+    const b = document.createElement('b'); b.textContent = lib.guitar[i]>=0 ? CHORD_LABEL[lib.guitar[i]] : '·';
     const sm = document.createElement('small'); sm.textContent = (i+1)+'.º';
     d.append(b,sm); box.append(d);
   }
@@ -673,16 +885,16 @@ function renderAssign(){
     const sel = document.createElement('select'); sel.setAttribute('aria-label',`Acorde do ${i+1}.º traste`);
     const o0 = document.createElement('option'); o0.value='-1'; o0.textContent='Nenhum'; sel.append(o0);
     CHORD_LABEL.forEach((n,c)=>{ const o=document.createElement('option'); o.value=c; o.textContent=n; sel.append(o); });
-    sel.value = s ? String(s.assign[i]) : '-1'; sel.disabled = !s || mode!=='idle';
-    sel.onchange = () => { const v=+sel.value, cur=song(); if (!cur) return;
-      if (v>=0){ const j=cur.assign.indexOf(v); if (j>=0 && j!==i) cur.assign[j]=-1; }
-      cur.assign[i]=v; save(); renderAll(); };
+    sel.value = String(lib.guitar[i]); sel.disabled = mode!=='idle';
+    sel.onchange = () => { const v=+sel.value, g=lib.guitar.slice(); if (v>=0){ const j=g.indexOf(v); if (j>=0 && j!==i) g[j]=-1; } g[i]=v;
+      if (g.some(c=>c>=0)) lib.guitar=g; save(); renderAll(); };
     d.append(sp,sel); box.append(d);
   }
-  let note = 'Ainda não há música aprendida, por isso os trastes estão por atribuir.';
-  if (s){
-    const used = new Set(s.segs.map(g=>g.c)), miss = [...used].filter(c=>!s.assign.includes(c)).map(c=>CHORD_LABEL[c]);
-    note = miss.length ? `Há acordes desta música sem traste atribuído (${miss.join(', ')}), que aparecerão a cinzento.` : 'Todos os acordes desta música têm um traste atribuído.';
+  $('asgReset').hidden = lib.guitar.join()===FACTORY.join(); $('asgReset').disabled = mode!=='idle';
+  const p = plan(); let note = '';
+  if (s && p){
+    note = p.capo ? `Nesta música, carregue ${Math.abs(p.capo)} ${Math.abs(p.capo)===1?'vez':'vezes'} no botão CAPO${p.capo>0?'+':'−'} da guitarra, a contar do capo a zero, para tocar no tom da gravação.` : 'Esta música toca-se com o capo da guitarra a zero.';
+    note += p.ap.length ? ` Há acordes que as sete cores não têm (${p.ap.map(c=>CHORD_LABEL[p.map[c].orig]+', substituído por '+CHORD_LABEL[p.map[c].c]).join('; ')}). Aparecem com contorno tracejado, por serem uma aproximação.` : ' Todos os acordes da música existem nas sete cores.';
   }
   $('assignNote').textContent = note;
 }
@@ -692,10 +904,13 @@ function renderLib(){
   lib.songs.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent = (s.title||'Música sem título')+(s.artist?' · '+s.artist:''); sel.append(o); });
   sel.value = lib.cur||''; sel.disabled = mode!=='idle';
 }
+function paintCapo(){ const cp = mode==='mic'||mode==='demo' ? null : plan(); $('capo').hidden=!cp; if (cp){ $('capo').textContent='Capo '+signed(cp.capo); $('capo').title=$('assignNote').textContent; } }
 function renderAll(){
   const s = song(), idle = mode==='idle';
+  if (idle && (s ? s.id : null)!==shownId) edSel=-1;
+  if (mode==='mic'||mode==='demo'){ paintCapo(); $('keyLine').textContent=''; $('songLine').textContent = mode==='demo' ? 'Demonstração' : $('title').value+($('artist').value ? ' · '+$('artist').value : ''); }
   renderLib(); renderFrets(); renderAssign(); renderStrum();
-  $('laneCap').textContent = mode==='mic'||mode==='demo' ? 'A barra mostra os acordes já ouvidos. São provisórios e serão acertados com o tempo da música no fim da escuta.' : s ? 'A barra desloca-se para a esquerda, e o acorde a tocar em cada momento é o que está sobre a linha branca.' : '';
+  renderEdit();
   if (idle) $('btnMic').textContent = s ? 'Voltar a ouvir esta música' : 'Ouvir e aprender a música';
   $('btnDel').hidden = !s; $('btnDel').disabled = !idle; $('btnNew').disabled = !idle;
   $('btnPlay').disabled = !s || mode==='mic' || mode==='demo';
@@ -703,9 +918,10 @@ function renderAll(){
     if (s && shownId!==s.id){ $('title').value=s.title; $('artist').value=s.artist; $('lyrics').value=s.lyrics||''; }
     shownId = s ? s.id : null;
     lyr = parseLyrics(s ? s.lyrics : ''); buildSheet();
-    $('songLine').textContent = s ? (s.title||'Música sem título')+(s.artist ? ' · '+s.artist : '') : '';
-    $('keyLine').textContent = !s || s.key==null ? '' : s.minor ? `Tom detetado: ${KEY_PT[(s.key+9)%12]} menor (${CHORD_LABEL[(s.key+9)%12+12]}), com os mesmos acordes de ${KEY_PT[s.key]} maior` : `Tom detetado: ${KEY_PT[s.key]} maior (${CHORD_LABEL[s.key]})`;
-    if (s && s.clear>0 && s.clear<MIN_CLEAR) $('keyLine').textContent += ' · captação pouco nítida, os acordes podem falhar';
+    $('songLine').textContent = s ? (s.title||'Música sem título')+(s.artist ? ' · '+s.artist : '') : $('title').value ? $('title').value+($('artist').value ? ' · '+$('artist').value : '') : '';
+    paintCapo();
+    $('keyLine').textContent = !s || s.key==null ? '' : s.minor ? `Tom da gravação: ${KEY_PT[(s.key+9)%12]} menor (${CHORD_LABEL[(s.key+9)%12+12]})` : `Tom da gravação: ${KEY_PT[s.key]} maior (${CHORD_LABEL[s.key]})`;
+    if (s && s.clear>0 && s.clear<MIN_CLEAR && !s.edited) $('keyLine').textContent += ' · captação pouco nítida, os acordes podem falhar';
     if (s){ showNow(s.segs[0].c,'Primeiro acorde',false); showNext(s.segs[1]?s.segs[1].c:-1); markFrets(-1,s.segs[0].c);
       $('stageNote').textContent = s.anchor!=null && s.trackId ? 'Esta música foi aprendida com o Spotify ligado, pelo que a aplicação segue sozinha a posição da música quando ela estiver a tocar.' : 'Ao tocar com a música, inicie-a no Spotify, desde o princípio, quando a contagem chegar a zero.';
       if (s.anchor===0 && s.segs[0].t0>20) $('stageNote').textContent += ` Os acordes só foram aprendidos a partir de ${mmss(s.segs[0].t0)}, pelo que, para completar a música, deve voltar a ouvi-la desde o princípio.`; }
@@ -736,18 +952,18 @@ function markStrum(t){
 }
 /* Folha da música: cada linha da letra com os acordes por cima da palavra em que mudam. */
 function chordEl(k, carry){
-  const s = song(), c = s.segs[k].c, f = s.assign.indexOf(c), e = document.createElement('span');
-  e.className = 'chd'+(carry?' carry':''); e.textContent = CHORD_LABEL[c]; e.dataset.k = k;
+  const s = song(), c = s.segs[k].c, v = seen(c), f = v.f, e = document.createElement(inEdit?'button':'span');
+  if (inEdit) e.onclick = () => { edSel=k; renderEdit(); };
+  e.className = 'chd'+(carry?' carry':'')+(inEdit && k===edSel?' sel':'')+(v.ap?' ap':''); e.textContent = CHORD_LABEL[v.c]; e.dataset.k = k;
   if (f>=0){ e.style.background = FRET_HEX[f]; e.style.color = FRET_INK[f]; }
   return e;
 }
-function buildSheet(){
-  const s = song(), box = $('sheet'); box.textContent=''; sheetLines=[]; sheetCur=-2;
+function showSheet(v){ $('sheet').hidden=!v; $('ph').hidden=v; $('goSpotify').hidden=!!tok; $('goChords').hidden=!(sp || song()); }
+function buildSheet(ed){
+  const s = song(), box = ed || $('sheet'), lines=[]; box.textContent=''; if (!ed){ sheetLines=lines; sheetCur=-2; }
   const L = lyr.timed;
   const has = !!s && L.some(l=>l.text) && mode!=='mic' && mode!=='demo';
-  $('btnLyEarlier').hidden = $('btnLyLater').hidden = !has;
-  if (!has){ box.hidden=true; return; }
-  box.hidden=false;
+  if (ed){ if (!has){ plainEdit(box); return; } } else { $('btnLyEarlier').hidden = $('btnLyLater').hidden = !has; showSheet(has); if (!has) return; }
   const off = (s.anchor||0)-(s.lyOff||0), g = s.segs;
   /* Linha só de acordes, para a introdução, as partes instrumentais e o final. */
   const chordRow = (label, a, b) => {
@@ -756,7 +972,7 @@ function buildSheet(){
     const row = document.createElement('div'); row.className='sl';
     const tag = document.createElement('span'); tag.className='tag'; tag.textContent=label; row.append(tag);
     ks.forEach(k=>{ const w = document.createElement('span'); w.className='sw'; const cb = document.createElement('span'); cb.className='cb'; cb.append(chordEl(k,false)); w.append(cb); row.append(w); });
-    box.append(row); sheetLines.push({el:row, t0:a, words:[]});
+    box.append(row); lines.push({el:row, t0:a, words:[]});
   };
   const firstI = L.findIndex(l=>l.text);
   chordRow('Introdução', -1e9, L[firstI].t-off);
@@ -777,17 +993,17 @@ function buildSheet(){
     }
     let k0=-1; for (let k=0;k<g.length;k++) if (g[k].t0 < start-0.25) k0=k;
     const fresh = g.some(x=>x.t0 >= start-0.25 && x.t0 <= start+0.3);
-    if (k0>=0 && g[k0].t1 > start-0.25 && !fresh) per[0].unshift([k0,true]);
+    if (k0>=0 && g[k0].t1 > start-0.25 && !fresh && !ed) per[0].unshift([k0,true]);
     const row = document.createElement('div'); row.className='sl'; const ws = [];
     words.forEach((w,j)=>{
       const sw = document.createElement('span'); sw.className='sw';
       const cb = document.createElement('span'); cb.className='cb'; per[j].forEach(([k,c])=>cb.append(chordEl(k,c)));
-      const tx = document.createElement('span'); tx.className='tx'; tx.textContent = w;
+      const tx = document.createElement('span'); tx.className='tx'; tx.textContent = w; if (ed) tx.onclick = () => addChord(wt[j]);
       sw.append(cb,tx); row.append(sw); ws.push({el:sw,t:wt[j]});
     });
     trail.forEach(k=>{ const sw = document.createElement('span'); sw.className='sw'; const cb = document.createElement('span'); cb.className='cb';
       cb.append(chordEl(k,false)); const tx = document.createElement('span'); tx.className='tx'; tx.textContent='\u00a0'; sw.append(cb,tx); row.append(sw); });
-    box.append(row); sheetLines.push({el:row, t0:start, words:ws});
+    box.append(row); lines.push({el:row, t0:start, words:ws});
     if (end < next) chordRow(last ? 'Final' : 'Instrumental', end, next);
   }
   box.scrollTop = 0;
@@ -806,16 +1022,107 @@ function updateSheet(t, k){
   if (k>=0) $('sheet').querySelectorAll('.chd[data-k="'+k+'"]').forEach(e=>e.classList.add('on'));
 }
 
+/* ===== Correção dos acordes ===== */
+let edSel=-1, inEdit=false;
+const stepOf = s => s.bpm ? 60/s.bpm : 0.25;
+function plainEdit(box){
+  const s=song(); for (let k=0;k<s.segs.length;k+=8){ const row=document.createElement('div'); row.className='sl'; const tag=document.createElement('span'); tag.className='tag'; tag.textContent=mmss(s.segs[k].t0); row.append(tag); for (let j=k;j<Math.min(s.segs.length,k+8);j++) row.append(chordEl(j,false)); box.append(row); }
+}
+function renderEdit(){
+  const s=song(), can=!!s && mode!=='mic' && mode!=='demo', box=$('edSheet'), top=box.scrollTop; box.textContent='';
+  $('edBar').hidden=$('edSheet').hidden=!can; $('edReset').hidden=!(can && s.edited && s.autoSegs);
+  $('edInfo').textContent = !can ? 'Os acordes podem ser corrigidos aqui depois de a música ter sido aprendida.' : (lyr.timed.some(l=>l.text) ? 'Carregue num acorde para o corrigir, ou numa palavra para lhe acrescentar um acorde.' : 'Carregue num acorde para o corrigir ou para acrescentar outro a seguir.')+' As correções ficam guardadas e uma nova escuta não as apaga.';
+  if (!can){ edSel=-1; return; }
+  if (edSel>=s.segs.length) edSel=-1;
+  inEdit=true; try{ buildSheet(box); } finally { inEdit=false; }
+  box.scrollTop=top; const on=edSel>=0; ['edOne','edAll','edPrev','edNext','edAdd','edDel','edChord'].forEach(i=>{ $(i).disabled=!on; });
+  fillChords();
+  if (on){ $('edChord').value=String(s.segs[edSel].c); $('edNote').textContent=`Acorde escolhido: ${CHORD_LABEL[seen(s.segs[edSel].c).orig]}, em ${mmss(s.segs[edSel].t0)}.`; } else $('edNote').textContent = s.edited ? (s.src==='folha' ? 'Esta música usa os acordes que colou.' : 'Esta música tem acordes corrigidos por si.') : '';
+}
+function setSegs(s, segs, keepT){
+  if (!s.edited){ s.autoSegs = s.segs.map(g=>({...g})); s.edited=true; }
+  const at = keepT, end = s.segs[s.segs.length-1].t1; s.segs = tidySegs(segs, end); save();
+  edSel = at===undefined ? -1 : s.segs.findIndex(g=>Math.abs(g.t0-at)<0.02); lastK=-99;
+  if (mode==='idle') renderAll(); else { buildSheet(); renderFrets(); renderAssign(); renderEdit(); }
+}
+function addChord(t){
+  const s=song(); if (!s) return; const p=s.bpm&&s.beatOk ? 60/s.bpm : 0, u=Math.max(0,p ? s.beat0+Math.round((t-s.beat0)/p)*p : t);
+  const near=s.segs.findIndex(g=>Math.abs(g.t0-u)<0.06); if (near>=0){ edSel=near; renderEdit(); return; }
+  /* O acorde novo entra diferente do anterior, para ficar visível, e escolhe-se depois o nome certo. */
+  let k=-1; s.segs.forEach((g,i)=>{ if (g.t0<u) k=i; }); const prev=k>=0?s.segs[k].c:-1, p1=plan(), c=[0,7,5,21,14,16,2].map(x=>shiftC(x,p1.capo)).find(x=>x!==prev && (!s.segs[k+1] || x!==s.segs[k+1].c));
+  setSegs(s, s.segs.concat([{c:c===undefined?0:c,t0:u,t1:u+1}]), u); $('edNote').textContent='Acorde acrescentado. Escolha o nome certo na lista e carregue em «Trocar só este».';
+}
+function moveChord(d){ const s=song(); if (!s||edSel<0) return; const g=s.segs[edSel], lo=edSel>0?s.segs[edSel-1].t0+0.1:0, hi=edSel+1<s.segs.length?s.segs[edSel+1].t0-0.1:1e9, u=Math.min(hi,Math.max(lo,g.t0+d*stepOf(s))); setSegs(s, s.segs.map((x,i)=>i===edSel?{...x,t0:u}:x), u); }
+/* Lista de acordes com os nomes que se tocam na guitarra: primeiro as sete cores, depois os restantes. */
+function fillChords(){
+  const p=plan(), sel=$('edChord'); sel.textContent=''; if (!p) return;
+  const row=(c)=>{ const v=p.map[c], o=document.createElement('option'); o.value=c; o.textContent = v.ap ? `${CHORD_LABEL[v.orig]} (sem cor própria)` : `${CHORD_LABEL[v.c]} (${FRET_PT[v.f]})`; sel.append(o); };
+  const all=p.map.map((v,c)=>c); all.filter(c=>!p.map[c].ap).sort((a,b)=>p.map[a].f-p.map[b].f).forEach(row); all.filter(c=>p.map[c].ap).sort((a,b)=>p.map[a].orig-p.map[b].orig).forEach(row);
+}
+$('asgReset').onclick = () => { lib.guitar=FACTORY.slice(); save(); renderAll(); };
+$('edOne').onclick = () => { const s=song(); if (edSel<0) return; const c=+$('edChord').value, u=s.segs[edSel].t0; setSegs(s, s.segs.map((x,i)=>i===edSel?{...x,c}:x), u); };
+$('edAll').onclick = () => { const s=song(); if (edSel<0) return; const a=s.segs[edSel].c, c=+$('edChord').value, u=s.segs[edSel].t0; if (a===c) return; setSegs(s, s.segs.map(x=>x.c===a?{...x,c}:x), u); };
+$('edPrev').onclick = () => moveChord(-1); $('edNext').onclick = () => moveChord(1);
+$('edDel').onclick = () => { const s=song(); if (edSel<0 || s.segs.length<2) return; setSegs(s, s.segs.filter((x,i)=>i!==edSel)); };
+/* Pede um segundo toque antes de deitar fora correções. */
+function twice(id, run){ const b=$(id), txt=b.textContent; let at=0; b.onclick=()=>{ if (Date.now()-at>4000){ const need=run(true); if (need){ at=Date.now(); b.textContent='Carregue de novo para confirmar'; setTimeout(()=>{ b.textContent=txt; },4000); return; } } at=0; b.textContent=txt; run(false); }; }
+function keyFrom(s){ const d={}; s.segs.forEach(g=>{ d[g.c]=(d[g.c]||0)+g.t1-g.t0; }); s.key=detectKey(d); s.minor=(d[(s.key+9)%12+12]||0)>1.3*(d[s.key]||0); }
+function refresh(){ save(); if (mode==='idle') renderAll(); else { lastK=-99; buildSheet(); renderFrets(); renderAssign(); renderEdit(); } }
+twice('edReset', ask => { const s=song(); if (!s||!s.autoSegs) return false; if (ask) return true; s.segs=s.autoSegs; s.autoSegs=null; s.edited=false; s.src=''; keyFrom(s); edSel=-1; refresh(); return false; });
+$('edAdd').onclick = () => { const s=song(); if (!s||edSel<0) return; const g=s.segs[edSel]; addChord((g.t0+g.t1)/2); };
+
+/* ===== Acordes colados de um site ===== */
+const cleanTitle = t => String(t||'').replace(/\s*[-(\[].*(remaster|version|edit|single|live|mono|stereo|mix).*$/i,'').trim();
+function chordSearch(){ const t=cleanTitle($('title').value||(sp&&sp.title)), a=$('artist').value||(sp&&sp.artist)||''; $('chSearch').href='https://www.google.com/search?q='+encodeURIComponent((t+' '+a+' chords').trim()); }
+function useSheet(){
+  const sh=parseChordSheet($('chText').value), n=sh.rows.reduce((a,r)=>a+r.chords.length,0), say=t=>{ $('chNote').textContent=t; };
+  if (!n){ say('Não encontrei acordes no texto colado. Copie a parte da página em que os acordes aparecem por cima da letra.'); return; }
+  const L=parseLyrics($('lyrics').value).timed; if (!L.some(l=>l.text)){ say('Para colocar os acordes no momento certo é precisa a letra com tempos. Procure-a primeiro na área «Letra».'); return; }
+  let s=song(); if (mode==='mic'||mode==='demo'){ dropMic(); } else if (mode==='replay') stopAll();
+  const sameSp = sp && (!s || !s.trackId || s.trackId===sp.id) && $('title').value.trim().toLowerCase()===sp.title.toLowerCase();
+  if (!s && sameSp) s=lib.songs.find(x=>x.trackId===sp.id)||null;
+  const move=n=>sh.rows.forEach(r=>r.chords.forEach(c=>{ c.c=shiftC(c.c,n); }));
+  move(sh.capo);
+  const dur=s&&s.dur ? s.dur : sameSp ? sp.dur : L[L.length-1].t+5, guide=s ? (s.autoSegs||(s.src==='folha'?null:s.segs)) : null;
+  const first=guide ? timeSheet(sh, L, dur, null, 0, 0) : null, auto=first ? sheetShift(first.segs, guide) : 0; move(auto);
+  const res=timeSheet(sh, L, dur, guide, s&&s.beatOk&&s.bpm?60/s.bpm:0, s?s.beat0:0);
+  if (!res){ say('A letra colada não corresponde à letra desta música, pelo que não consegui colocar os acordes. Confirme se é a mesma canção.'); return; }
+  if (!s){ s={id:'m'+Date.now().toString(36), title:$('title').value.trim().slice(0,120), artist:$('artist').value.trim().slice(0,120), lyrics:$('lyrics').value.slice(0,20000), anchor:sameSp?0:null, track:sameSp?sp.title:'', trackId:sameSp?sp.id:'', nudge:0, dur, bpm:0, beat0:0, beatOk:false, clear:0, autoSegs:null}; lib.songs.push(s); }
+  else if (!s.edited) s.autoSegs=s.segs;
+  s.segs=res.segs; s.edited=true; s.src='folha'; keyFrom(s); s.algo=ALGO;
+  lib.cur=s.id; shownId=null; edSel=-1; save(); renderAll();
+  say(`Acordes colocados em ${res.lines} das ${res.total} linhas da letra`+(auto?', já passados para o tom da gravação':sh.capo?`, já ajustados ao capo no ${sh.capo}.º traste`:'')+'. Confirme-os em «Corrigir os acordes» e corrija o que for preciso.'+(s.bpm?'':' O ritmo só aparece depois de a aplicação ouvir a música uma vez.'));
+  if (sp && sp.playing && s.trackId===sp.id) startPlay();
+}
+twice('chUse', ask => { const s=song(); if (ask) return !!(s && s.edited && chordCount()); useSheet(); return false; });
+const chordCount = () => parseChordSheet($('chText').value).rows.reduce((a,r)=>a+r.chords.length,0);
+/* Passa toda a música para meio tom acima ou abaixo, sem tocar nas correções. */
+function transpose(d){ const s=song(); if (!s || s.src!=='folha'){ $('chNote').textContent='Estes botões só se usam depois de colar uma folha de acordes.'; return; }
+  s.segs=s.segs.map(g=>({...g,c:shiftC(g.c,d)})); keyFrom(s); refresh(); const p=plan(); $('chNote').textContent=`As cores mantêm-se e o capo passou a ${signed(p.capo)}.`; if (mode!=='idle') paintCapo(); }
+$('trDown').onclick = () => transpose(-1); $('trUp').onclick = () => transpose(1);
+
+/* ===== Áreas, ecrã inteiro e tamanho da letra ===== */
+function showView(v){ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v)); document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v)); if (v==='acordes') chordSearch(); window.scrollTo(0,0); sheetCur=-2; }
+document.querySelectorAll('.tabs button').forEach(b=>{ b.onclick=()=>showView(b.dataset.v); });
+$('capo').onclick = () => showView('acordes');
+$('goChords').onclick = () => showView('acordes'); $('goSpotify').onclick = () => showView('musicas');
+$('btnFull').onclick = async () => { try{ if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); try{ await screen.orientation.lock('landscape'); }catch(e){} } }catch(e){} };
+document.addEventListener('fullscreenchange',()=>{ $('btnFull').textContent = document.fullscreenElement ? 'Sair do ecrã inteiro' : 'Ecrã inteiro'; });
+let fs=1; try{ fs=Math.min(1.8,Math.max(0.8,+localStorage.getItem('gh-ep-fs')||1)); }catch(e){}
+function setFs(v){ fs=Math.min(1.8,Math.max(0.8,Math.round(v*10)/10)); document.documentElement.style.setProperty('--fs',fs); try{ localStorage.setItem('gh-ep-fs',fs); }catch(e){} sheetCur=-2; }
+$('btnFsUp').onclick = () => setFs(fs+0.1); $('btnFsDown').onclick = () => setFs(fs-0.1); setFs(fs);
+document.addEventListener('click',e=>{ const q=$('quick'); if (q.open && !q.contains(e.target)) q.open=false; });
+
 /* ===== Pista de acordes ===== */
 const lane = $('lane'), lctx = lane.getContext('2d');
 function drawLane(){
-  const dpr = window.devicePixelRatio||1, w = lane.clientWidth, h = 84;
+  const dpr = window.devicePixelRatio||1, w = lane.clientWidth, h = lane.clientHeight||64;
   if (!w) return;
-  if (lane.width!==Math.round(w*dpr)){ lane.width=Math.round(w*dpr); lane.height=Math.round(h*dpr); }
+  if (lane.width!==Math.round(w*dpr) || lane.height!==Math.round(h*dpr)){ lane.width=Math.round(w*dpr); lane.height=Math.round(h*dpr); }
   lctx.setTransform(dpr,0,0,dpr,0,0); lctx.clearRect(0,0,w,h);
   const live = mode==='mic'||mode==='demo', pps = 70, nowX = live ? w*0.78 : w*0.22;
   const s = song(), nowT = mode==='idle' ? 0 : live ? recT() : songT(), list = live ? raw : (s?s.segs:[]);
-  lctx.font = '800 24px system-ui,sans-serif'; lctx.textBaseline='middle';
+  lctx.font = (h<50?'800 20px':'800 24px')+' system-ui,sans-serif'; lctx.textBaseline='middle';
   for (const g of list){
     const end = g.t1===null ? nowT : g.t1, x1 = nowX+(g.t0-nowT)*pps, x2 = nowX+(end-nowT)*pps;
     if (x2<0 || x1>w) continue;
@@ -823,8 +1130,8 @@ function drawLane(){
     lctx.globalAlpha = active||live ? 1 : 0.72;
     lctx.fillStyle = f>=0 ? FRET_HEX[f] : '#5a4f66';
     const bw = Math.max(4, x2-x1-3);
-    lctx.beginPath(); if (lctx.roundRect) lctx.roundRect(x1,12,bw,h-24,9); else lctx.rect(x1,12,bw,h-24); lctx.fill();
-    const tx = Math.max(x1,0)+9; if (x2-tx>44){ lctx.fillStyle = f>=0 ? FRET_INK[f] : '#fff'; lctx.fillText(CHORD_LABEL[g.c], tx, h/2+1); }
+    const pad = h<50 ? 3 : 12; lctx.beginPath(); if (lctx.roundRect) lctx.roundRect(x1,pad,bw,h-2*pad,9); else lctx.rect(x1,pad,bw,h-2*pad); lctx.fill();
+    const tx = Math.max(x1,0)+9; if (x2-tx>44){ lctx.fillStyle = f>=0 ? FRET_INK[f] : '#fff'; lctx.fillText(mode==='mic'||mode==='demo' ? CHORD_LABEL[g.c] : nameOf(g.c), tx, h/2+1); }
   }
   lctx.globalAlpha=1; lctx.fillStyle = '#ffffff'; lctx.fillRect(nowX-1.5,3,3,h-6);
 }
@@ -836,7 +1143,7 @@ let spGen=0, lySeq=0, retried401=false;
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64u(a); };
 const getCid = () => { try{ return localStorage.getItem('gh-ep-cid')||''; }catch(e){ return ''; } };
-function spNote(t){ $('spotifyNote').textContent = t||''; }
+function spNote(t){ $('spotifyNote').textContent = $('playNote').textContent = t||''; }
 function tokSave(){ try{ if (tok) sessionStorage.setItem('gh-ep-tok', JSON.stringify(tok)); else sessionStorage.removeItem('gh-ep-tok'); }catch(e){} }
 async function spPrepare(){
   const cid = getCid(); $('spLogin').hidden = true;
@@ -914,7 +1221,7 @@ function spNone(){
 /* Fecha a escuta sem guardar nada. */
 function dropMic(){ raw=[]; frames=[]; fluxT=[]; fluxV=[]; quiet=true; stopAll(); quiet=false; }
 /* Uma música está pronta a acompanhar quando foi aprendida com o relógio do Spotify, do princípio até perto do fim. */
-function isReady(s, info){ return !!(s && s.algo===ALGO && s.anchor===0 && s.trackId===info.id && s.segs[0].t0<25 && (!(s.dur>0) || s.segs[s.segs.length-1].t1>s.dur-45)); }
+function isReady(s, info){ return !!(s && s.algo===ALGO && s.anchor===0 && s.trackId===info.id && (s.src==='folha' || s.segs[0].t0<25 && (!(s.dur>0) || s.segs[s.segs.length-1].t1>s.dur-45))); }
 async function onPlaying(info){
   if (mode!=='idle') return;
   const tail = pendingTail; pendingTail=null;
@@ -988,6 +1295,7 @@ function spGot(info){
   renderAll();
   spNote(hit && isReady(hit, info) ? 'A música que está a tocar já foi aprendida, pelo que a aplicação a acompanha sozinha.' : hit && hit.algo!==ALGO ? 'Esta música foi aprendida com um método de análise anterior, pelo que a aplicação a vai ouvir de novo. Recomece-a desde o princípio.' : hit ? 'A música que está a tocar só foi aprendida em parte, pelo que precisa de ser ouvida de novo desde o princípio.' : 'A música que está a tocar ainda não foi aprendida. Carregue em «Ouvir e aprender a música» e recomece-a de imediato no Spotify.');
   if (!hit || !hit.lyrics) findLyrics(info.title, info.artist, info.dur);
+  chordSearch();
   if (info.playing) onPlaying(info);
 }
 async function findLyrics(title, artist, dur){
@@ -1039,7 +1347,7 @@ function beginSession(m){
   lvlLog=[]; pollLog=[]; seg={r:0,f:0,m:0}; fluxT=[]; fluxV=[]; frames=[]; prevMag=null;
   mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; rawBase='listen'; micProg=0; micDur=0; tracker = new ChordTracker(4); wakeOn();
   $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
-  showNow(-1,'A aprender, ainda não é para tocar',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
+  showNow(-1,'A aprender, ainda não é para tocar',false); showNext(-1); markFrets(-1,-1); showSheet(false);
   $('stageNote').textContent = (m==='mic' && tok ? 'A aplicação já está à escuta e começa a gravar os acordes assim que a música arrancar no Spotify, pelo que não há pressa em iniciá-la. ' : '')+'Durante a escuta, os acordes aparecem a cinzento, e as cores dos trastes são atribuídas quando a escuta terminar.';
   renderAll();
   anaTimer = tick2.set(analyse, 100); fluxTimer = tick2.set(fluxTick, 20);
@@ -1096,15 +1404,18 @@ function stopAll(){
       raw = raw.filter(g=>g.t1>0).map(g=>({c:g.c,t0:Math.max(0,g.t0),t1:g.t1}));
     }
     const demo = mode==='demo', trk = !demo && rawBase==='track';
-    const cur = demo ? lib.songs.find(x=>x.id==='demo') : (song() || (trk && lib.songs.find(x=>x.trackId && x.trackId===pendingTrackId)) || null);
-    const prior = trk && cur && cur.algo===ALGO && cur.anchor===0 && cur.trackId===pendingTrackId ? cur.segs : null;
+    let cur = demo ? lib.songs.find(x=>x.id==='demo') : (song() || (trk && lib.songs.find(x=>x.trackId && x.trackId===pendingTrackId)) || null);
+    /* Uma música corrigida só recebe uma escuta com a mesma contagem de tempo; caso contrário, a escuta fica guardada à parte. */
+    let apart=false; if (cur && cur.edited && !(trk && (cur.trackId===pendingTrackId && cur.anchor===0 || !cur.trackId && cur.src==='folha'))){ cur=null; apart=true; }
+    const prior = trk && cur && cur.algo===ALGO && cur.anchor===0 && cur.trackId===pendingTrackId ? (cur.edited ? cur.autoSegs : cur.segs) : null;
     const res = (demo && !demoDone) ? null : analyseListen(raw, frames, fluxT, fluxV, prior);
     if (res){
       const s = cur || {id: demo?'demo':'m'+Date.now().toString(36), title:'', artist:'', lyrics: demo?'':$('lyrics').value.slice(0,20000)};
       s.title = demo ? 'Demonstração' : $('title').value.trim().slice(0,120); s.artist = demo ? '' : $('artist').value.trim().slice(0,120);
       applyAnalysis(s, res);
       if (trk && micDur>0) s.dur = micDur;
-      if (!demo && !s.lyrics) s.lyrics = $('lyrics').value.slice(0,20000); s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; s.nudge = 0;
+      if (!demo && !s.lyrics) s.lyrics = $('lyrics').value.slice(0,20000); s.anchor = trk ? 0 : null; s.track = demo ? '' : pendingTrack; s.trackId = demo ? '' : pendingTrackId; if (!s.edited) s.nudge = 0;
+      if (apart && !demo) setMsg('Esta música já tinha acordes corrigidos por si. Para não os perder, a nova escuta ficou guardada como outra música, na área «Músicas e Spotify».');
       if (trk && raw.length && raw[0].t0<25 && (!(micDur>0) || end>micDur-45)) { const rec = packRec(pendingTrackId, micDur); idb(st=>st.put(rec)).catch(()=>{}); }
       if (!cur) lib.songs.push(s);
       lib.cur = s.id; shownId=null; save(); saved=true;
@@ -1170,7 +1481,7 @@ function startPlay(){
   mode='replay'; t0 = perf()+3.5+(s.anchor||0); nudge = s.nudge||0; lastK=-99; lastTrackId = sp ? sp.id : lastTrackId; wakeOn();
   $('btnPlay').textContent='Parar'; $('btnPlay').className='stop'; $('btnMic').disabled=true; $('btnDemo').disabled=true;
   $('btnEarlier').hidden=$('btnLater').hidden=false;
-  $('stageNote').textContent = 'Se os acordes ou a letra chegarem cedo ou tarde em relação à música, acerte-os com os botões «Acordes mais cedo», «Acordes mais tarde», «Letra mais cedo» e «Letra mais tarde».';
+  $('stageNote').textContent = 'Se os acordes ou a letra chegarem cedo ou tarde em relação à música, acerte-os em «Ajustes».';
   setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar',true); renderAll();
 }
 function playStep(){
@@ -1196,8 +1507,8 @@ $('autoChk').checked = autoLearn;
 $('autoChk').onchange = () => { autoLearn = $('autoChk').checked; try{ localStorage.setItem('gh-ep-auto', autoLearn?'1':'0'); }catch(e){} };
 $('btnDemo').onclick = startDemo;
 $('btnPlay').onclick = () => { mode==='replay' ? stopAll() : startPlay(); };
-function shift(d){ const s=song(); if (s && liveSync()){ nudge+=d; s.nudge=nudge; save(); } else t0-=d; }
-function lyShift(d){ const s=song(); if (!s) return; s.lyOff = Math.max(-15,Math.min(15,(s.lyOff||0)+d)); save(); buildSheet(); $('stageNote').textContent = s.lyOff ? `A letra está ${Math.abs(s.lyOff).toFixed(1).replace('.',',')} s ${s.lyOff>0?'mais tarde':'mais cedo'} do que na fonte original.` : 'A letra está no tempo da fonte original.'; }
+function shift(d){ const s=song(); if (s && liveSync()){ nudge+=d; s.nudge=nudge; save(); $('adjNote').textContent = nudge ? `Os acordes estão ${Math.abs(nudge).toFixed(2).replace('.',',')} s ${nudge>0?'mais cedo':'mais tarde'} do que o detetado.` : 'Os acordes estão no tempo detetado.'; } else t0-=d; }
+function lyShift(d){ const s=song(); if (!s) return; s.lyOff = Math.max(-15,Math.min(15,(s.lyOff||0)+d)); save(); buildSheet(); $('adjNote').textContent = s.lyOff ? `A letra está ${Math.abs(s.lyOff).toFixed(1).replace('.',',')} s ${s.lyOff>0?'mais tarde':'mais cedo'} do que na fonte original.` : 'A letra está no tempo da fonte original.'; }
 $('btnLyEarlier').onclick = () => lyShift(-0.5);
 $('btnLyLater').onclick = () => lyShift(0.5);
 $('btnEarlier').onclick = () => shift(0.25);
