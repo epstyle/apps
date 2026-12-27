@@ -136,6 +136,12 @@ button.small{padding:8px 12px;font-size:.9rem}
   .chd.on{border-color:#fff;transform:scale(1.15);opacity:1}
   .capo{background:#fff;color:#16121b;border-color:#fff;font-weight:800;padding:4px 12px;font-size:1.05rem;margin-right:8px}
   .chd.ap,.box.ap{border:2px dashed #fff}
+  .star{background:transparent;border-color:transparent;padding:0 8px;font-size:1.7rem;line-height:1.2;color:var(--muted)}.star.on{color:var(--accent)}
+  .liblist{display:grid;gap:6px;max-height:44vh;overflow-y:auto}
+  .libr{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px 10px 4px 4px}.libr.cur{border-color:var(--accent)}
+  .libr .opn{flex:1;min-width:0;background:transparent;border-color:transparent;text-align:left;display:flex;flex-direction:column;gap:2px;padding:6px 4px}
+  .libr .opn b{font-size:1.1rem;overflow-wrap:anywhere}.libr .opn small{color:var(--muted);font-size:.9rem;font-weight:400}
+  .splink{color:#1ed760;font-weight:700;font-size:.9rem;white-space:nowrap}
   .g-tip{grid-area:tip}.tip{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;color:#16121b;border-radius:12px;padding:6px 8px 6px 16px;font-weight:700;font-size:1.15rem}
   .tip[hidden]{display:none}.tip button{background:#16121b;color:#fff;border-color:#16121b;white-space:nowrap}
   .h-g{box-shadow:inset 0 5px 0 currentColor}.h-f{box-shadow:inset 0 -5px 0 currentColor}
@@ -201,7 +207,7 @@ button.small{padding:8px 12px;font-size:.9rem}
 
   <main class="view play on" id="v-tocar">
     <div class="g-head row between">
-      <div style="min-width:0"><button class="capo" id="capo" hidden></button> <span class="songline" id="songLine"></span> <span class="note" id="keyLine" style="margin:0"></span></div>
+      <div style="min-width:0"><button class="capo" id="capo" hidden></button><button class="star" id="btnFav" hidden></button> <span class="songline" id="songLine"></span> <span class="note" id="keyLine" style="margin:0"></span></div>
       <div class="row">
         <button class="primary small" id="btnMic">Ouvir e aprender a música</button>
         <button class="primary small" id="btnPlay" disabled>Tocar com a música</button>
@@ -297,9 +303,16 @@ button.small{padding:8px 12px;font-size:.9rem}
 
   <main class="view" id="v-musicas"><div class="cols">
     <section class="panel">
-      <h2>Música</h2>
+      <div class="row between"><h2 style="margin:0">As minhas músicas</h2><button class="small" id="favOnly" hidden></button></div>
+      <p class="note" style="margin:6px 0 10px">Cada música aprendida fica guardada automaticamente. Carregue na estrela para a marcar como favorita e no título para a abrir.</p>
+      <div class="liblist" id="libList"></div>
+      <div class="row" style="margin-top:12px"><button class="small" id="btnBackup">Guardar cópia de segurança</button><button class="small" id="btnRestore">Repor uma cópia</button><input type="file" id="bkFile" accept=".json,application/json" hidden aria-label="Ficheiro da cópia de segurança"></div>
+      <p class="note" id="bkNote" role="status">As músicas ficam guardadas apenas neste navegador e neste aparelho. A cópia de segurança serve para as passar para outro aparelho ou para as recuperar, se os dados do navegador forem apagados.</p>
+    </section>
+    <div style="display:grid;gap:12px">
+    <section class="panel">
+      <h2>Música aberta</h2>
       <div class="songgrid">
-        <div class="field"><label for="libSel">Músicas já aprendidas</label><select id="libSel"></select></div>
         <div class="field"><label for="title">Título</label><input id="title" maxlength="120" autocomplete="off"></div>
         <div class="field"><label for="artist">Artista</label><input id="artist" maxlength="120" autocomplete="off"></div>
       </div>
@@ -330,7 +343,7 @@ button.small{padding:8px 12px;font-size:.9rem}
         <button id="spSave" class="small">Guardar</button>
       </div>
     </details>
-    </section>
+    </section></div>
   </div></main>
 
   <main class="view" id="v-ajuda"><section class="panel">
@@ -341,7 +354,7 @@ button.small{padding:8px 12px;font-size:.9rem}
       <li>Acerte o capo da guitarra com o valor indicado junto ao título da música, com os botões CAPO+ e CAPO− da própria guitarra. As cores não mudam de música para música, porque o verde é sempre C, o azul é sempre Dm e assim por diante, e é o capo que leva a guitarra para o tom da gravação. Se preferir tocar os acordes originais, escolha «Sem capo sempre que possível» na área «Acordes».</li>
       <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra e as setas do ritmo sugerido. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
-    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas ficam guardadas apenas neste aparelho e neste navegador.</p>
+    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas, incluindo as favoritas, ficam guardadas apenas neste aparelho e neste navegador, e pode fazer uma cópia de segurança na área «Músicas e Spotify».</p>
     <p class="note">Na área «Tocar», a barra colorida desloca-se para a esquerda, e o acorde a tocar em cada momento é o que está sobre a linha branca. Enquanto a aplicação aprende uma música, a barra é cinzenta e mostra apenas os acordes já ouvidos.</p>
   </section>
   <footer class="row between note" style="padding-top:12px;max-width:none">
@@ -837,16 +850,19 @@ const mmss = t => Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 /* ===== Guardar e ler ===== */
 const okInt = (v,lo,hi) => Number.isInteger(v) && v>=lo && v<=hi;
 const okSegs = a => Array.isArray(a) && a.length>=1 && a.every(g=>g && okInt(g.c,0,35) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0);
+const cleanSegs = a => a.slice(0,3000).map(g=>({c:g.c,t0:g.t0,t1:g.t1}));
 function validSong(s){
   return s && typeof s.id==='string' && Array.isArray(s.segs) && s.segs.length>=1
     && s.segs.every(g=>g && okInt(g.c,0,35) && Number.isFinite(g.t0) && Number.isFinite(g.t1) && g.t1>g.t0);
 }
+/* Só entram os campos conhecidos, cada um verificado, venham do navegador ou de uma cópia de segurança. */
+const tidySong = x => ({id:x.id.slice(0,40), title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
+      lyrics:String(x.lyrics||'').slice(0,20000), segs:cleanSegs(x.segs), anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
+      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0, edited:x.edited===true, src:x.src==='folha'?'folha':'', autoSegs:okSegs(x.autoSegs)?cleanSegs(x.autoSegs):null, fav:x.fav===true});
 try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
-    lib.songs = s.songs.filter(validSong).map(x=>({id:x.id, title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
-      lyrics:String(x.lyrics||'').slice(0,20000), segs:x.segs, anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
-      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0, edited:x.edited===true, src:x.src==='folha'?'folha':'', autoSegs:okSegs(x.autoSegs)?x.autoSegs:null}));
+    lib.songs = s.songs.filter(validSong).map(tidySong);
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
     if (Array.isArray(s.guitar) && s.guitar.length===7 && s.guitar.every(c=>okInt(c,-1,35)) && s.guitar.some(c=>c>=0)) lib.guitar = s.guitar;
     lib.wide = s.wide===true;
@@ -931,11 +947,27 @@ function renderAssign(){
   }
   $('assignNote').textContent = note;
 }
+const byFav = (a,b) => (b.fav===true)-(a.fav===true) || (a.title||'').localeCompare(b.title||'','pt');
+function toggleFav(s){ s.fav=!s.fav; save(); renderLib(); paintFav(); keepSafe(); }
+function paintFav(){ const s=song(), b=$('btnFav'), show=!!s && s.id!=='demo' && mode!=='mic' && mode!=='demo'; b.hidden=!show; if (!show) return; b.textContent=s.fav?'★':'☆'; b.classList.toggle('on',!!s.fav); b.setAttribute('aria-pressed',!!s.fav); b.title=s.fav?'Retirar das favoritas':'Juntar às favoritas'; b.setAttribute('aria-label',b.title); }
+/* Pede ao navegador que não apague estes dados quando precisar de espaço. */
+function keepSafe(){ try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){} }
+function openSong(id){ if (mode==='mic'||mode==='demo') return; if (mode==='replay') stopAll(); lib.cur=id; shownId=null; edSel=-1; save(); renderAll(); showView('tocar'); }
+let onlyFav=false;
 function renderLib(){
-  const sel = $('libSel'); sel.textContent='';
-  const o0 = document.createElement('option'); o0.value=''; o0.textContent = lib.songs.length ? 'Escolher uma música' : 'Ainda não há músicas aprendidas'; sel.append(o0);
-  lib.songs.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent = (s.title||'Música sem título')+(s.artist?' · '+s.artist:''); sel.append(o); });
-  sel.value = lib.cur||''; sel.disabled = mode!=='idle';
+  const box=$('libList'), busyNow=mode==='mic'||mode==='demo', favs=lib.songs.filter(s=>s.fav).length; box.textContent='';
+  if (onlyFav && !favs) onlyFav=false;
+  $('favOnly').hidden=!favs; $('favOnly').textContent=onlyFav?'Mostrar todas':`Só favoritas (${favs})`; $('btnBackup').disabled=!lib.songs.length;
+  const list=lib.songs.filter(s=>!onlyFav||s.fav).sort(byFav);
+  if (!list.length){ const p=document.createElement('p'); p.className='note'; p.textContent='Ainda não há músicas guardadas. Cada música que a aplicação aprender aparece aqui.'; box.append(p); return; }
+  list.forEach(s=>{
+    const row=document.createElement('div'); row.className='libr'+(s.id===lib.cur?' cur':'');
+    const st=document.createElement('button'); st.className='star'+(s.fav?' on':''); st.textContent=s.fav?'★':'☆'; st.setAttribute('aria-pressed',!!s.fav); st.title=s.fav?'Retirar das favoritas':'Juntar às favoritas'; st.setAttribute('aria-label',st.title+': '+(s.title||'música sem título')); st.onclick=()=>toggleFav(s);
+    const op=document.createElement('button'); op.className='opn'; op.disabled=busyNow; op.onclick=()=>openSong(s.id);
+    const t=document.createElement('b'), m=document.createElement('small'), p=planSong(s.segs,s.key,lib.wide?FOURTEEN:lib.guitar,lib.wide); t.textContent=s.title||'Música sem título'; m.textContent=(s.artist?s.artist+' · ':'')+'Capo '+signed(p.capo)+(s.edited?(s.src==='folha'?' · acordes colados':' · acordes corrigidos'):''); op.append(t,m); row.append(st,op);
+    if (/^[A-Za-z0-9]{10,40}$/.test(s.trackId||'')){ const a=document.createElement('a'); a.className='splink'; a.href='https://open.spotify.com/track/'+s.trackId; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent='Abrir no Spotify'; row.append(a); }
+    box.append(row);
+  });
 }
 function paintCapo(){ const cp = mode==='mic'||mode==='demo' ? null : plan(); $('capo').hidden=!cp; if (cp){ $('capo').textContent='Capo '+signed(cp.capo); $('capo').title=$('assignNote').textContent; }
   $('tip').hidden = !cp || capoSet===cp.capo; if (cp) $('tipTxt').textContent = cp.capo ? `Antes de tocar, ponha o capo da guitarra a zero e carregue ${times(cp.capo)}.` : 'Antes de tocar, ponha o capo da guitarra a zero.'; }
@@ -949,6 +981,7 @@ function renderAll(){
   if (mode==='mic'||mode==='demo'){ paintCapo(); $('keyLine').textContent=''; $('songLine').textContent = mode==='demo' ? 'Demonstração' : $('title').value+($('artist').value ? ' · '+$('artist').value : ''); }
   renderLib(); renderFrets(); renderAssign(); renderStrum();
   renderEdit();
+  paintFav();
   if (idle) $('btnMic').textContent = s ? 'Voltar a ouvir esta música' : 'Ouvir e aprender a música';
   $('btnDel').hidden = !s; $('btnDel').disabled = !idle; $('btnNew').disabled = !idle;
   $('btnPlay').disabled = !s || mode==='mic' || mode==='demo';
@@ -1552,7 +1585,27 @@ $('btnLyEarlier').onclick = () => lyShift(-0.5);
 $('btnLyLater').onclick = () => lyShift(0.5);
 $('btnEarlier').onclick = () => shift(0.25);
 $('btnLater').onclick = () => shift(-0.25);
-$('libSel').onchange = () => { lib.cur = $('libSel').value||null; save(); if (!lib.cur){ $('title').value=$('artist').value=$('lyrics').value=''; } renderAll(); };
+$('btnFav').onclick = () => { const s=song(); if (s) toggleFav(s); };
+$('favOnly').onclick = () => { onlyFav=!onlyFav; renderLib(); };
+/* ===== Cópia de segurança ===== */
+const bkSay = t => { $('bkNote').textContent=t; };
+$('btnBackup').onclick = () => {
+  const d=new Date(), dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), u=URL.createObjectURL(new Blob([JSON.stringify({app:'guitar-hero-ep-style', feito:dia, songs:lib.songs.filter(s=>s.id!=='demo'), guitar:lib.guitar, wide:lib.wide})],{type:'application/json'}));
+  const a=document.createElement('a'); a.href=u; a.download=`Guitar Hero musicas ${dia}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),10000);
+  bkSay('A cópia ficou na pasta de transferências deste aparelho.');
+};
+$('btnRestore').onclick = () => $('bkFile').click();
+$('bkFile').onchange = async () => {
+  const f=$('bkFile').files[0]; $('bkFile').value=''; if (!f) return;
+  try{
+    if (f.size>2e7) throw 0; const d=JSON.parse(await f.text()); if (!d || d.app!=='guitar-hero-ep-style' || !Array.isArray(d.songs)) throw 0;
+    const had=lib.songs.slice(), ok=d.songs.slice(0,1000).filter(validSong).map(tidySong); let n=0, k=0;
+    ok.forEach(s=>{ if (lib.songs.some(x=>x.id===s.id || (s.trackId && x.trackId===s.trackId))){ k++; return; } lib.songs.push(s); n++; });
+    try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ lib.songs=had; bkSay('Não há espaço suficiente neste navegador para repor a cópia.'); return; }
+    keepSafe(); if (mode==='idle') renderAll(); else renderLib();
+    bkSay(`${n===1?'Foi reposta 1 música':`Foram repostas ${n} músicas`}.`+(k?` As que já existiam aqui (${k}) ficaram como estavam.`:''));
+  }catch(e){ bkSay('Este ficheiro não é uma cópia de segurança do Guitar Hero.'); }
+};
 $('btnNew').onclick = () => { lib.cur=null; save(); $('title').value=$('artist').value=$('lyrics').value=''; renderAll(); };
 let delArmed=0, delId=null;
 $('btnDel').onclick = () => {
