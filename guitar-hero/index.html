@@ -136,6 +136,7 @@ button.small{padding:8px 12px;font-size:.9rem}
   .chd.on{border-color:#fff;transform:scale(1.15);opacity:1}
   .capo{background:#fff;color:#16121b;border-color:#fff;font-weight:800;padding:4px 12px;font-size:1.05rem;margin-right:8px}
   .chd.ap,.box.ap{border:2px dashed #fff}
+  .filebox{margin-top:12px;border:1px solid var(--accent);border-radius:12px;padding:10px 12px}.filebox[hidden]{display:none}
   .star{background:transparent;border-color:transparent;padding:0 8px;font-size:1.7rem;line-height:1.2;color:var(--muted)}.star.on{color:var(--accent)}
   .liblist{display:grid;gap:6px;max-height:44vh;overflow-y:auto}
   .libr{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px 10px 4px 4px}.libr.cur{border-color:var(--accent)}
@@ -203,6 +204,7 @@ button.small{padding:8px 12px;font-size:.9rem}
     <button class="small" id="btnFull">Ecrã inteiro</button>
   </header>
   <div class="msg" id="msg" role="alert"></div>
+  <div class="tip" id="fileBar" hidden><span id="fileBarTxt"></span><button class="small" id="fileBarOk">Autorizar</button></div>
   <noscript><div class="msg show">Esta aplicação precisa de JavaScript ativo no navegador para funcionar.</div></noscript>
 
   <main class="view play on" id="v-tocar">
@@ -252,7 +254,7 @@ button.small{padding:8px 12px;font-size:.9rem}
     <div class="g-sheet">
       <div class="sheet" id="sheet" hidden></div>
       <div class="ph" id="ph"><p id="stageNote"></p><p class="note" id="playNote"></p>
-        <div class="row"><button class="small" id="goChords" hidden>Colar acordes da internet</button><button class="small" id="goSpotify" hidden>Ligar ao Spotify</button></div></div>
+        <div class="row"><button class="primary small" id="goFile" hidden>Abrir o meu ficheiro de músicas</button><button class="small" id="goChords" hidden>Colar acordes da internet</button><button class="small" id="goSpotify" hidden>Ligar ao Spotify</button></div></div>
     </div>
     <canvas class="g-lane" id="lane" height="64" aria-hidden="true"></canvas>
     <div class="g-frets frets" id="frets"></div>
@@ -306,8 +308,15 @@ button.small{padding:8px 12px;font-size:.9rem}
       <div class="row between"><h2 style="margin:0">As minhas músicas</h2><button class="small" id="favOnly" hidden></button></div>
       <p class="note" style="margin:6px 0 10px">Cada música aprendida fica guardada automaticamente. Carregue na estrela para a marcar como favorita e no título para a abrir.</p>
       <div class="liblist" id="libList"></div>
-      <div class="row" style="margin-top:12px"><button class="small" id="btnBackup">Guardar cópia de segurança</button><button class="small" id="btnRestore">Repor uma cópia</button><input type="file" id="bkFile" accept=".json,application/json" hidden aria-label="Ficheiro da cópia de segurança"></div>
-      <p class="note" id="bkNote" role="status">As músicas ficam guardadas apenas neste navegador e neste aparelho. A cópia de segurança serve para as passar para outro aparelho ou para as recuperar, se os dados do navegador forem apagados.</p>
+      <div id="fileBox" class="filebox" hidden>
+        <b>Guardar num ficheiro do computador</b>
+        <p class="note" id="fileState" role="status" style="margin:4px 0 8px"></p>
+        <div class="row"><button class="primary small" id="fileNew">Criar o ficheiro</button><button class="small" id="fileOpen">Abrir o meu ficheiro</button><button class="small" id="fileOff" hidden>Deixar de usar este ficheiro</button></div>
+      </div>
+      <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Cópia de segurança avulsa</summary>
+        <div class="row" style="margin-top:8px"><button class="small" id="btnBackup">Guardar cópia de segurança</button><button class="small" id="btnRestore">Repor uma cópia</button><input type="file" id="bkFile" accept=".json,application/json" hidden aria-label="Ficheiro da cópia de segurança"></div>
+        <p class="note" id="bkNote" role="status">Descarrega um ficheiro com as músicas tal como estão neste momento. Serve para as passar para um aparelho que não permita gravar diretamente num ficheiro.</p>
+      </details>
     </section>
     <div style="display:grid;gap:12px">
     <section class="panel">
@@ -354,7 +363,7 @@ button.small{padding:8px 12px;font-size:.9rem}
       <li>Acerte o capo da guitarra com o valor indicado junto ao título da música, com os botões CAPO+ e CAPO− da própria guitarra. As cores não mudam de música para música, porque o verde é sempre C, o azul é sempre Dm e assim por diante, e é o capo que leva a guitarra para o tom da gravação. Se preferir tocar os acordes originais, escolha «Sem capo sempre que possível» na área «Acordes».</li>
       <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra e as setas do ritmo sugerido. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
-    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas, incluindo as favoritas, ficam guardadas apenas neste aparelho e neste navegador, e pode fazer uma cópia de segurança na área «Músicas e Spotify».</p>
+    <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas, incluindo as favoritas, ficam guardadas neste navegador e, se o escolher na área «Músicas e Spotify», também num ficheiro do seu computador, que não se perde quando apagar os cookies.</p>
     <p class="note">Na área «Tocar», a barra colorida desloca-se para a esquerda, e o acorde a tocar em cada momento é o que está sobre a linha branca. Enquanto a aplicação aprende uma música, a barra é cinzenta e mostra apenas os acordes já ouvidos.</p>
   </section>
   <footer class="row between note" style="padding-top:12px;max-width:none">
@@ -757,7 +766,7 @@ const DEMO_SHAPES = {7:[3,2,0,0,0,3], 2:[-1,-1,0,2,3,2], 16:[0,2,2,0,0,0], 0:[-1
 const GATE_DB = -55, STORE = 'guitar-hero-ep-style';
 const perf = () => performance.now()/1000;
 
-let lib = {songs:[], cur:null, guitar:FACTORY.slice(), wide:false};
+let lib = {songs:[], cur:null, guitar:FACTORY.slice(), wide:false, gone:[]};
 let ctx=null, anaC=null, anaT=null, micStream=null, srcNode=null, demoBus=null, demoTimer=0, anaTimer=0;
 let mode='idle', tracker=new ChordTracker(4), raw=[], t0=0, curIdx=-1, levelDb=-100, tick=0, specBuf, timeBuf;
 let busy=false, pendingTrack='', pendingTrackId='', demoDone=false, shownId=null, lastK=-99, pendingAnchor=null, lyr={timed:[],plain:[]};
@@ -858,17 +867,25 @@ function validSong(s){
 /* Só entram os campos conhecidos, cada um verificado, venham do navegador ou de uma cópia de segurança. */
 const tidySong = x => ({id:x.id.slice(0,40), title:String(x.title||'').slice(0,120), artist:String(x.artist||'').slice(0,120),
       lyrics:String(x.lyrics||'').slice(0,20000), segs:cleanSegs(x.segs), anchor:Number.isFinite(x.anchor)?x.anchor:null, track:String(x.track||'').slice(0,120), trackId:String(x.trackId||'').slice(0,64), nudge:Number.isFinite(x.nudge)?x.nudge:0, key:okInt(x.key,0,11)?x.key:null, minor:x.minor===true, dur:Number.isFinite(x.dur)?x.dur:0, lyOff:Number.isFinite(x.lyOff)?Math.max(-15,Math.min(15,x.lyOff)):0,
-      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0, edited:x.edited===true, src:x.src==='folha'?'folha':'', autoSegs:okSegs(x.autoSegs)?cleanSegs(x.autoSegs):null, fav:x.fav===true});
+      bpm:Number.isFinite(x.bpm)&&x.bpm>30&&x.bpm<260?x.bpm:0, beat0:Number.isFinite(x.beat0)?x.beat0:0, beatOk:x.beatOk===true&&Number.isFinite(x.beat0), algo:okInt(x.algo,0,999)?x.algo:0, clear:Number.isFinite(x.clear)?x.clear:0, edited:x.edited===true, src:x.src==='folha'?'folha':'', autoSegs:okSegs(x.autoSegs)?cleanSegs(x.autoSegs):null, fav:x.fav===true, mod:Number.isFinite(x.mod)?x.mod:0});
+const tidyGone = a => Array.isArray(a) ? a.filter(g=>g && typeof g.k==='string' && Number.isFinite(g.t)).slice(-300).map(g=>({k:g.k.slice(0,64),t:g.t})) : [];
 try{
   const s = JSON.parse(localStorage.getItem(STORE)||'null');
   if (s && Array.isArray(s.songs)){
     lib.songs = s.songs.filter(validSong).map(tidySong);
     lib.cur = lib.songs.some(x=>x.id===s.cur) ? s.cur : null;
     if (Array.isArray(s.guitar) && s.guitar.length===7 && s.guitar.every(c=>okInt(c,-1,35)) && s.guitar.some(c=>c>=0)) lib.guitar = s.guitar;
-    lib.wide = s.wide===true;
+    lib.wide = s.wide===true; lib.gone = tidyGone(s.gone);
   }
 }catch(e){}
-function save(){ try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ setMsg('Não foi possível guardar neste navegador, pelo que as alterações se perdem ao fechar a página.'); } }
+/* Cada música leva a hora da última alteração, para se saber qual é a versão mais recente quando há um ficheiro. */
+const snaps=new Map(), sigOf = s => JSON.stringify({...s,mod:0});
+lib.songs.forEach(s=>snaps.set(s.id,sigOf(s)));
+function save(){
+  lib.songs.forEach(s=>{ const k=sigOf(s); if (snaps.get(s.id)!==k){ s.mod=Date.now(); snaps.set(s.id,k); } });
+  try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ setMsg('Não foi possível guardar neste navegador, pelo que as alterações se perdem ao fechar a página.'); }
+  fileSoon();
+}
 let wake=null;
 async function wakeOn(){ try{ if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
 function wakeOff(){ try{ if (wake) wake.release(); }catch(e){} wake=null; }
@@ -953,8 +970,9 @@ function paintFav(){ const s=song(), b=$('btnFav'), show=!!s && s.id!=='demo' &&
 /* Pede ao navegador que não apague estes dados quando precisar de espaço. */
 function keepSafe(){ try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){} }
 function openSong(id){ if (mode==='mic'||mode==='demo') return; if (mode==='replay') stopAll(); lib.cur=id; shownId=null; edSel=-1; save(); renderAll(); showView('tocar'); }
-let onlyFav=false;
+let onlyFav=false, booted=false;
 function renderLib(){
+  if (typeof paintFile==='function' && booted) paintFile();
   const box=$('libList'), busyNow=mode==='mic'||mode==='demo', favs=lib.songs.filter(s=>s.fav).length; box.textContent='';
   if (onlyFav && !favs) onlyFav=false;
   $('favOnly').hidden=!favs; $('favOnly').textContent=onlyFav?'Mostrar todas':`Só favoritas (${favs})`; $('btnBackup').disabled=!lib.songs.length;
@@ -1587,31 +1605,85 @@ $('btnEarlier').onclick = () => shift(0.25);
 $('btnLater').onclick = () => shift(-0.25);
 $('btnFav').onclick = () => { const s=song(); if (s) toggleFav(s); };
 $('favOnly').onclick = () => { onlyFav=!onlyFav; renderLib(); };
-/* ===== Cópia de segurança ===== */
+/* ===== Cópia de segurança e ficheiro das músicas ===== */
 const bkSay = t => { $('bkNote').textContent=t; };
+const packAll = () => JSON.stringify({app:'guitar-hero-ep-style', feito:new Date().toISOString(), cid:getCid(), songs:lib.songs.filter(s=>s.id!=='demo'), guitar:lib.guitar, wide:lib.wide, gone:lib.gone||[]});
+function readAll(txt){ const d=JSON.parse(txt); if (!d || d.app!=='guitar-hero-ep-style' || !Array.isArray(d.songs)) throw new Error('outro ficheiro'); return d; }
+/* Junta as músicas de um ficheiro às que já cá estão. De uma música repetida fica a versão mais recente, e uma música apagada não volta. */
+function mergeIn(d){
+  const r={n:0,u:0,k:0}, inUse = s => mode!=='idle' && s.id===lib.cur, gone=[...new Map((lib.gone||[]).concat(tidyGone(d.gone)).sort((a,b)=>a.t-b.t).map(g=>[g.k,g])).values()];
+  const dead = s => gone.some(g=>(g.k===s.id || (s.trackId && g.k===s.trackId)) && g.t>(s.mod||0));
+  d.songs.slice(0,1000).filter(validSong).map(tidySong).forEach(s=>{
+    if (dead(s)) return; const x=lib.songs.find(y=>y.id===s.id || (s.trackId && y.trackId===s.trackId));
+    if (!x){ lib.songs.push(s); snaps.set(s.id,sigOf(s)); r.n++; }
+    else if ((s.mod||0)>(x.mod||0) && !inUse(x)){ Object.assign(x,s,{id:x.id}); snaps.set(x.id,sigOf(x)); r.u++; } else r.k++;
+  });
+  lib.songs = lib.songs.filter(s=>inUse(s) || s.id==='demo' || !dead(s)); lib.gone=gone.slice(-300); if (lib.cur && !song()) lib.cur=null;
+  if (!lib.wide && lib.guitar.join()===FACTORY.join()){ if (Array.isArray(d.guitar) && d.guitar.length===7 && d.guitar.every(c=>okInt(c,-1,35)) && d.guitar.some(c=>c>=0)) lib.guitar=d.guitar; lib.wide=d.wide===true; }
+  if (!getCid() && /^[0-9a-f]{32}$/i.test(d.cid||'')){ try{ localStorage.setItem('gh-ep-cid',d.cid); }catch(e){} $('spCid').value=d.cid; spInit(); }
+  return r;
+}
+function afterMerge(){ shownId=null; save(); if (mode==='idle') renderAll(); else renderLib(); }
 $('btnBackup').onclick = () => {
-  const d=new Date(), dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), u=URL.createObjectURL(new Blob([JSON.stringify({app:'guitar-hero-ep-style', feito:dia, songs:lib.songs.filter(s=>s.id!=='demo'), guitar:lib.guitar, wide:lib.wide})],{type:'application/json'}));
+  const d=new Date(), dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), u=URL.createObjectURL(new Blob([packAll()],{type:'application/json'}));
   const a=document.createElement('a'); a.href=u; a.download=`Guitar Hero musicas ${dia}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),10000);
   bkSay('A cópia ficou na pasta de transferências deste aparelho.');
 };
 $('btnRestore').onclick = () => $('bkFile').click();
 $('bkFile').onchange = async () => {
   const f=$('bkFile').files[0]; $('bkFile').value=''; if (!f) return;
-  try{
-    if (f.size>2e7) throw 0; const d=JSON.parse(await f.text()); if (!d || d.app!=='guitar-hero-ep-style' || !Array.isArray(d.songs)) throw 0;
-    const had=lib.songs.slice(), ok=d.songs.slice(0,1000).filter(validSong).map(tidySong); let n=0, k=0;
-    ok.forEach(s=>{ if (lib.songs.some(x=>x.id===s.id || (s.trackId && x.trackId===s.trackId))){ k++; return; } lib.songs.push(s); n++; });
-    try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){ lib.songs=had; bkSay('Não há espaço suficiente neste navegador para repor a cópia.'); return; }
-    keepSafe(); if (mode==='idle') renderAll(); else renderLib();
-    bkSay(`${n===1?'Foi reposta 1 música':`Foram repostas ${n} músicas`}.`+(k?` As que já existiam aqui (${k}) ficaram como estavam.`:''));
+  try{ if (f.size>2e7) throw 0; const r=mergeIn(readAll(await f.text())); afterMerge();
+    bkSay(`${r.n===1?'Foi reposta 1 música':`Foram repostas ${r.n} músicas`}.`+(r.u?` Atualizadas com uma versão mais recente: ${r.u}.`:'')+(r.k?` Já estavam iguais ou mais recentes aqui: ${r.k}.`:''));
   }catch(e){ bkSay('Este ficheiro não é uma cópia de segurança do Guitar Hero.'); }
 };
+/* Ficheiro escolhido pela utilizadora, onde as músicas são gravadas sozinhas e que a limpeza de cookies não apaga. */
+const canFile = !!(window.showSaveFilePicker && window.showOpenFilePicker), FTYPES=[{description:'Músicas do Guitar Hero',accept:{'application/json':['.json']}}];
+let fileH=null, fileOk=false, fileMod=0, fileBusy=false, fileAgain=false, fileT=0, fileMsg='';
+function fileSoon(){ if (!fileOk) return; clearTimeout(fileT); fileT=setTimeout(fileWrite,700); }
+function paintFile(){
+  $('fileBox').hidden=!canFile; $('fileNew').hidden=$('fileOpen').hidden=!!fileH; $('fileOff').hidden=!fileH; $('fileBar').hidden=!(fileH && !fileOk);
+  $('goFile').hidden=!(canFile && !fileH && !lib.songs.length);
+  if (fileH) $('fileBarTxt').textContent=`Para continuar a guardar as músicas no ficheiro «${fileH.name}», é preciso voltar a dar autorização.`;
+  $('fileState').textContent = fileMsg || (!fileH ? 'Ainda não escolheu um ficheiro, pelo que as músicas estão apenas no navegador e se perdem quando apagar os cookies. Se já tiver um ficheiro criado, use «Abrir o meu ficheiro».' : fileOk ? `As músicas são gravadas sozinhas no ficheiro «${fileH.name}».` : 'À espera de autorização para gravar no ficheiro.');
+}
+const fsay = t => { fileMsg=t; paintFile(); };
+async function fileWrite(){
+  if (!fileOk || !fileH) return; if (fileBusy){ fileAgain=true; return; } fileBusy=true; clearTimeout(fileT);
+  try{
+    /* Se o ficheiro mudou entretanto, por exemplo noutro aparelho, junta primeiro essas alterações e só depois grava. */
+    const f=await fileH.getFile(); if (f.size && f.lastModified!==fileMod){ mergeIn(readAll(await f.text())); try{ localStorage.setItem(STORE, JSON.stringify(lib)); }catch(e){} if (mode==='idle'){ shownId=null; renderAll(); } else renderLib(); }
+    const w=await fileH.createWritable(); await w.write(packAll()); await w.close(); fileMod=(await fileH.getFile()).lastModified;
+    const d=new Date(); fsay(`Tudo gravado em «${fileH.name}» às ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}.`);
+  }catch(e){
+    if (e && e.name==='NotAllowedError'){ fileOk=false; fsay(''); }
+    else fsay(e && e.name==='NotFoundError' ? `O ficheiro «${fileH.name}» já não está no sítio onde estava. Carregue em «Deixar de usar este ficheiro» e escolha-o de novo.` : e && e.message==='outro ficheiro' || e instanceof SyntaxError ? `O conteúdo de «${fileH.name}» não foi reconhecido, por isso nada foi gravado por cima.` : 'Não foi possível gravar no ficheiro. As músicas continuam guardadas no navegador.');
+  }
+  fileBusy=false; if (fileAgain){ fileAgain=false; fileSoon(); }
+}
+async function fileLink(hd, fresh){
+  if (hd.requestPermission && await hd.requestPermission({mode:'readwrite'})!=='granted'){ fsay('Sem a autorização do navegador, não é possível gravar no ficheiro.'); return; }
+  let r=null; const f=await hd.getFile();
+  if (f.size){ try{ r=mergeIn(readAll(await f.text())); }catch(e){ fsay(`O ficheiro «${hd.name}» não é um ficheiro de músicas do Guitar Hero, por isso não foi alterado.`); return; } }
+  fileH=hd; fileMod=f.lastModified; fileOk=true; fileMsg=''; afterMerge(); await idb(st=>st.put({id:'__ficheiro',h:hd})).catch(()=>{});
+  await fileWrite(); if (r) fsay(`Ficheiro «${hd.name}» aberto: ${lib.songs.length===1?'1 música disponível':lib.songs.length+' músicas disponíveis'}. A partir de agora, tudo é gravado nele.`);
+}
+const picking = fn => async () => { try{ await fn(); }catch(e){ if (!e || e.name!=='AbortError') fsay('O navegador não permitiu usar esse ficheiro. Escolha outra pasta, por exemplo dentro dos Documentos.'); } };
+$('fileNew').onclick = picking(async () => fileLink(await window.showSaveFilePicker({id:'guitarhero', suggestedName:'Guitar Hero musicas.json', types:FTYPES}), true));
+$('fileOpen').onclick = $('goFile').onclick = picking(async () => { const [x]=await window.showOpenFilePicker({id:'guitarhero', types:FTYPES}); if (x) await fileLink(x,false); });
+$('fileOff').onclick = async () => { fileH=null; fileOk=false; await idb(st=>st.delete('__ficheiro')).catch(()=>{}); fsay('A aplicação deixou de gravar nesse ficheiro. O ficheiro não foi apagado.'); };
+$('fileBarOk').onclick = picking(async () => { if (fileH) await fileLink(fileH,false); });
+document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='hidden' && fileT) fileWrite(); });
+async function fileBoot(){
+  try{ const rec=canFile ? await idb(st=>st.get('__ficheiro')) : null; if (rec && rec.h){ fileH=rec.h; fileOk = !fileH.queryPermission || await fileH.queryPermission({mode:'readwrite'})==='granted'; if (fileOk) await fileWrite(); } }catch(e){}
+  paintFile();
+}
 $('btnNew').onclick = () => { lib.cur=null; save(); $('title').value=$('artist').value=$('lyrics').value=''; renderAll(); };
 let delArmed=0, delId=null;
 $('btnDel').onclick = () => {
   if (Date.now()-delArmed>4000 || delId!==lib.cur){ delArmed=Date.now(); delId=lib.cur; $('btnDel').textContent='Carregue de novo para confirmar'; setTimeout(()=>{ $('btnDel').textContent='Apagar esta música'; },4000); return; }
   delArmed=0; $('btnDel').textContent='Apagar esta música';
   const gone = song(); if (gone && gone.trackId) idb(st=>st.delete(gone.trackId)).catch(()=>{});
+  if (gone) lib.gone = (lib.gone||[]).concat([{k:gone.id,t:Date.now()}], gone.trackId?[{k:gone.trackId,t:Date.now()}]:[]).slice(-300);
   lib.songs = lib.songs.filter(s=>s.id!==lib.cur); lib.cur=null; save(); $('title').value=$('artist').value=$('lyrics').value=''; renderAll();
 };
 ['title','artist'].forEach(id => $(id).onchange = () => { const s=song(); if (s && mode==='idle'){ s[id]=$(id).value.trim().slice(0,120); save(); renderLib(); } });
@@ -1621,7 +1693,7 @@ $('btnLySave').onclick = () => {
   $('lyNote').textContent = lyr.timed.length ? (lyr.timed.length===1 ? 'Letra guardada: 1 linha com tempo.' : `Letra guardada: ${lyr.timed.length} linhas com tempo.`) : lyr.plain.length ? 'Letra guardada sem tempos, pelo que não acompanha a música.' : 'Letra removida.';
 };
 /* ===== Arranque ===== */
-renderAll(); requestAnimationFrame(frame); upgradeSongs().then(spInit, spInit);
+booted=true; renderAll(); requestAnimationFrame(frame); fileBoot(); upgradeSongs().then(spInit, spInit);
 </script>
 </body>
 </html>
