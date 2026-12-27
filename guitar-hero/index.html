@@ -154,6 +154,7 @@ button.small{padding:8px 12px;font-size:.9rem}
     </div>
     <div class="sheet" id="sheet" hidden></div>
     <canvas id="lane" height="84" aria-hidden="true"></canvas>
+    <p class="note" id="laneCap" style="margin:-6px 0 0"></p>
     <div>
       <h2 style="margin-top:6px">Trastes da guitarra, do 1.º ao 7.º</h2>
       <div class="frets" id="frets"></div>
@@ -642,11 +643,12 @@ const fretOf = c => { const s = song(); return s ? s.assign.indexOf(c) : -1; };
 function setStatus(txt, live){ $('statusTxt').textContent=txt; $('status').classList.toggle('live',!!live); }
 function setMsg(t){ $('msg').textContent=t||''; $('msg').classList.toggle('show',!!t); }
 function paintBox(box, nameEl, whereEl, c){
-  const f = c<0 ? -1 : fretOf(c);
+  /* Durante a escuta, os acordes são provisórios e chegam atrasados, por isso não levam a cor do traste. */
+  const live = mode==='mic'||mode==='demo', f = c<0 || live ? -1 : fretOf(c);
   nameEl.textContent = c<0 ? '…' : CHORD_LABEL[c];
   box.style.background = f>=0 ? FRET_HEX[f] : '';
   box.style.color = f>=0 ? FRET_INK[f] : '';
-  whereEl.textContent = c<0 ? '' : f>=0 ? `${f+1}.º traste, ${FRET_PT[f]}` : (mode==='mic'||mode==='demo') ? 'A cor é atribuída no fim da escuta' : 'Sem traste atribuído';
+  whereEl.textContent = c<0 ? '' : f>=0 ? `${f+1}.º traste, ${FRET_PT[f]}` : live ? 'Acorde provisório, mostrado com cerca de 1 segundo de atraso' : 'Sem traste atribuído';
 }
 function showNow(c, label, on){ $('nowLbl').textContent=label; paintBox($('boxNow'),$('nowName'),$('nowWhere'),c); $('boxNow').classList.toggle('on',!!on); }
 function showNext(c){ paintBox($('boxNext'),$('nextName'),$('nextWhere'),c); if (c<0) $('nextFill').style.width='0'; }
@@ -693,6 +695,7 @@ function renderLib(){
 function renderAll(){
   const s = song(), idle = mode==='idle';
   renderLib(); renderFrets(); renderAssign(); renderStrum();
+  $('laneCap').textContent = mode==='mic'||mode==='demo' ? 'A barra mostra os acordes já ouvidos. São provisórios e serão acertados com o tempo da música no fim da escuta.' : s ? 'A barra desloca-se para a esquerda, e o acorde a tocar em cada momento é o que está sobre a linha branca.' : '';
   if (idle) $('btnMic').textContent = s ? 'Voltar a ouvir esta música' : 'Ouvir e aprender a música';
   $('btnDel').hidden = !s; $('btnDel').disabled = !idle; $('btnNew').disabled = !idle;
   $('btnPlay').disabled = !s || mode==='mic' || mode==='demo';
@@ -951,7 +954,7 @@ function spGot(info){
   }
   if (mode==='mic' && info.playing && info.progress>0){
     if (pendingTrackId && pendingTrackId!==info.id){
-      raw=[]; fluxT=[]; fluxV=[]; frames=[]; lvlLog=[]; pollLog=[]; prevMag=null; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A ouvir',false);
+      raw=[]; fluxT=[]; fluxV=[]; frames=[]; lvlLog=[]; pollLog=[]; prevMag=null; curIdx=-1; t0=perf(); rawBase='listen'; pendingAnchor=null; micProg=0; tracker = new ChordTracker(4); showNow(-1,'A aprender, ainda não é para tocar',false);
     }
     if (pendingTrackId!==info.id){
       const cur = song(); if (cur && cur.trackId && cur.trackId!==info.id){ lib.cur=null; shownId=null; }
@@ -1036,7 +1039,7 @@ function beginSession(m){
   lvlLog=[]; pollLog=[]; seg={r:0,f:0,m:0}; fluxT=[]; fluxV=[]; frames=[]; prevMag=null;
   mode=m; raw=[]; curIdx=-1; t0=perf(); tick=0; pendingAnchor=null; pendingTrack=''; pendingTrackId=''; rawBase='listen'; micProg=0; micDur=0; tracker = new ChordTracker(4); wakeOn();
   $('btnMic').textContent='Parar'; $('btnMic').className='stop'; $('btnDemo').disabled=true;
-  showNow(-1,'A ouvir',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
+  showNow(-1,'A aprender, ainda não é para tocar',false); showNext(-1); markFrets(-1,-1); $('sheet').hidden=true;
   $('stageNote').textContent = (m==='mic' && tok ? 'A aplicação já está à escuta e começa a gravar os acordes assim que a música arrancar no Spotify, pelo que não há pressa em iniciá-la. ' : '')+'Durante a escuta, os acordes aparecem a cinzento, e as cores dos trastes são atribuídas quando a escuta terminar.';
   renderAll();
   anaTimer = tick2.set(analyse, 100); fluxTimer = tick2.set(fluxTick, 20);
@@ -1071,7 +1074,7 @@ function analyse(){
     const t = recT(), last = raw[raw.length-1];
     if (last && last.t1===null) last.t1=t;
     if (idx>=0) raw.push({c:idx,t0:t,t1:null});
-    curIdx=idx; showNow(idx,'A ouvir',false);
+    curIdx=idx; showNow(idx,'A aprender, ainda não é para tocar',false);
   }
 }
 function freeMic(){
