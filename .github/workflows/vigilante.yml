@@ -1,9 +1,9 @@
-# Vigilante Claude, do repositório.
-# As alterações enviadas pelo Claude têm a descrição a começar por «Claude:», para se reconhecerem no assunto do e-mail.
+# Vigilante Cláudio, do repositório.
+# As alterações enviadas pelo Cláudio têm a descrição a começar por «Cláudio:», para se reconhecerem no assunto do e-mail.
 # A cada alteração enviada, deixa junto dela um comentário em português que avisa a dona do repositório.
 # Quando a alteração é invulgar, o comentário começa por ALERTA e diz porquê.
 # Não usa código de terceiros nem precisa da área «Issues», que está desligada neste repositório.
-name: Vigilante Claude
+name: Vigilante Cláudio
 
 on:
   push:
@@ -85,6 +85,8 @@ jobs:
                     f"**Conta:** `{limpo(quem)}`",
                     f"**Ramo:** `{ramo}`"]
           if commits:
+              assinadas = all(str(c.get("message", "")).startswith("Cláudio:") for c in commits)
+              linhas.append("**Assinatura:** " + ("Cláudio" if assinadas else "sem a assinatura do Cláudio"))
               linhas.append("**Descrição:** " + "; ".join(f"`{limpo(c.get('message'))}`" for c in commits[-10:]))
           if ficheiros:
               linhas.append("**Ficheiros:**")
@@ -95,15 +97,15 @@ jobs:
           if comp.startswith(f"https://github.com/{repo}/"):
               linhas.append(f"\n[Ver exatamente o que mudou]({comp})")
           detalhe = "\n".join(linhas)
-          ajuda = ("Se foi feita por si, ou pelo Claude a seu pedido, não precisa de fazer nada. "
-                   "Se não a reconhece, mude a palavra-passe do GitHub e mostre esta página ao Claude antes de voltar a usar a aplicação.")
+          ajuda = ("Se foi feita por si, ou pelo Cláudio a seu pedido, não precisa de fazer nada. "
+                   "Se não a reconhece, mude a palavra-passe do GitHub e mostre esta página ao Cláudio antes de voltar a usar a aplicação.")
 
           if motivos:
-              corpo = (f"## ALERTA do Vigilante Claude\n\n@{dona} esta alteração merece ser confirmada.\n\n"
+              corpo = (f"## ALERTA do Vigilante Cláudio\n\n@{dona} esta alteração merece ser confirmada.\n\n"
                        + "\n".join(f"- {m}" for m in motivos))
               print("::warning::Alteração invulgar.")
           else:
-              corpo = f"**Vigilante Claude**\n\n@{dona} houve uma alteração no repositório."
+              corpo = f"**Vigilante Cláudio**\n\n@{dona} houve uma alteração no repositório."
           # Se o ramo foi apagado, já não há alteração onde comentar, e o aviso fica na versão atual do ramo principal.
           alvo = os.environ["GITHUB_SHA"] if not ev.get("deleted") else api("GET", "commits/main")["sha"]
           api("POST", f"commits/{alvo}/comments", body=f"{corpo}\n\n{detalhe}\n\n{ajuda}")
