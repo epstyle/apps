@@ -1,0 +1,105 @@
+# Vigilante do repositório.
+# A cada alteração enviada, escreve um registo em português e avisa a dona do repositório por notificação do GitHub.
+# Quando a alteração é invulgar, abre também um alerta separado.
+# Não usa código de terceiros, só pode ler o repositório e escrever em «Issues».
+name: Vigilante
+
+on:
+  push:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vigilante
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Registar a alteração e avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONA: epstyle
+          # Contas conhecidas, separadas por espaços. Qualquer outra gera um alerta.
+          CONHECIDAS: "epstyle"
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          ev = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
+          repo, dona = os.environ["GITHUB_REPOSITORY"], os.environ["DONA"]
+          conhecidas = {c.lower() for c in os.environ["CONHECIDAS"].split()}
+
+          def limpo(t, n=120):
+              """O texto das alterações pode ter sido escrito por qualquer pessoa, por isso entra só como texto simples."""
+              t = re.sub(r"[^\w .,:;()/+\-]", " ", str(t or "").split("\n")[0])
+              return re.sub(r"\s+", " ", t).strip()[:n] or "(sem texto)"
+
+          def api(metodo, caminho, **campos):
+              cmd = ["gh", "api", "-X", metodo, f"repos/{repo}/{caminho}"]
+              r = subprocess.run(cmd + (["--input", "-"] if campos else []),
+                                 input=json.dumps(campos) if campos else None,
+                                 capture_output=True, text=True)
+              if r.returncode:
+                  raise SystemExit("O GitHub recusou o pedido: " + r.stderr[:300])
+              return json.loads(r.stdout) if r.stdout.strip() else None
+
+          quem = (ev.get("sender") or {}).get("login", "desconhecida")
+          ramo = limpo(ev.get("ref", "").replace("refs/heads/", ""))
+          commits = ev.get("commits") or []
+          ficheiros = {}
+          for c in commits:
+              for chave, nome in (("added", "acrescentado"), ("modified", "alterado"), ("removed", "apagado")):
+                  for f in c.get(chave) or []:
+                      ficheiros[f] = nome
+
+          motivos = []
+          if quem.lower() not in conhecidas:
+              motivos.append(f"A alteração foi feita pela conta `{limpo(quem)}`, que não está na lista de contas conhecidas.")
+          if ev.get("forced"):
+              motivos.append("O histórico foi reescrito, ou seja, podem ter sido retiradas alterações antigas.")
+          if ev.get("deleted"):
+              motivos.append("Foi apagado um ramo do repositório.")
+          if any(f.startswith(".github/") for f in ficheiros):
+              motivos.append("O próprio vigilante, ou outra automatização do repositório, foi alterado.")
+
+          quando = datetime.now(ZoneInfo("Europe/Lisbon")).strftime("%d/%m/%Y às %H:%M")
+          linhas = [f"**Quando:** {quando} (hora de Lisboa)",
+                    f"**Conta:** `{limpo(quem)}`",
+                    f"**Ramo:** `{ramo}`"]
+          if commits:
+              linhas.append("**Descrição:** " + "; ".join(f"`{limpo(c.get('message'))}`" for c in commits[-10:]))
+          if ficheiros:
+              linhas.append("**Ficheiros:**")
+              linhas += [f"- `{limpo(f, 200)}` ({n})" for f, n in list(ficheiros.items())[:40]]
+              if len(ficheiros) > 40:
+                  linhas.append(f"- e mais {len(ficheiros) - 40}")
+          comp = ev.get("compare", "")
+          if comp.startswith(f"https://github.com/{repo}/"):
+              linhas.append(f"\n[Ver exatamente o que mudou]({comp})")
+          detalhe = "\n".join(linhas)
+          ajuda = ("Se foi feita por si, ou pelo Claude a seu pedido, não precisa de fazer nada. "
+                   "Se não a reconhece, mude a palavra-passe do GitHub e mostre esta página ao Claude antes de voltar a usar a aplicação.")
+
+          TITULO = "Registo de alterações do repositório"
+          mens = api("GET", "issues?state=all&per_page=100&creator=github-actions%5Bbot%5D&sort=created&direction=asc")
+          reg = next((i["number"] for i in mens if i["title"] == TITULO), None)
+          if reg is None:
+              reg = api("POST", "issues", title=TITULO,
+                        body="Cada alteração enviada para este repositório fica registada aqui em baixo, com a data, a conta e os ficheiros.")["number"]
+              api("PUT", f"issues/{reg}/lock", lock_reason="resolved")
+          api("POST", f"issues/{reg}/comments", body=f"@{dona} houve uma alteração no repositório.\n\n{detalhe}\n\n{ajuda}")
+
+          if motivos:
+              n = api("POST", "issues", title=f"ALERTA: alteração a confirmar ({quando})",
+                      body=f"@{dona} esta alteração merece ser confirmada.\n\n" + "\n".join(f"- {m}" for m in motivos)
+                           + f"\n\n{detalhe}\n\n{ajuda}", assignees=[dona])["number"]
+              api("PUT", f"issues/{n}/lock", lock_reason="resolved")
+              print("::warning::Alteração invulgar, foi aberto um alerta.")
+          PY
