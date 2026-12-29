@@ -1,7 +1,7 @@
 # Vigilante do repositório.
-# A cada alteração enviada, escreve um registo em português e avisa a dona do repositório por notificação do GitHub.
-# Quando a alteração é invulgar, abre também um alerta separado.
-# Não usa código de terceiros, só pode ler o repositório e escrever em «Issues».
+# A cada alteração enviada, deixa junto dela um comentário em português que avisa a dona do repositório.
+# Quando a alteração é invulgar, o comentário começa por ALERTA e diz porquê.
+# Não usa código de terceiros nem precisa da área «Issues», que está desligada neste repositório.
 name: Vigilante
 
 on:
@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: vigilante
@@ -87,19 +86,13 @@ jobs:
           ajuda = ("Se foi feita por si, ou pelo Claude a seu pedido, não precisa de fazer nada. "
                    "Se não a reconhece, mude a palavra-passe do GitHub e mostre esta página ao Claude antes de voltar a usar a aplicação.")
 
-          TITULO = "Registo de alterações do repositório"
-          mens = api("GET", "issues?state=all&per_page=100&creator=github-actions%5Bbot%5D&sort=created&direction=asc")
-          reg = next((i["number"] for i in mens if i["title"] == TITULO), None)
-          if reg is None:
-              reg = api("POST", "issues", title=TITULO,
-                        body="Cada alteração enviada para este repositório fica registada aqui em baixo, com a data, a conta e os ficheiros.")["number"]
-              api("PUT", f"issues/{reg}/lock", lock_reason="resolved")
-          api("POST", f"issues/{reg}/comments", body=f"@{dona} houve uma alteração no repositório.\n\n{detalhe}\n\n{ajuda}")
-
           if motivos:
-              n = api("POST", "issues", title=f"ALERTA: alteração a confirmar ({quando})",
-                      body=f"@{dona} esta alteração merece ser confirmada.\n\n" + "\n".join(f"- {m}" for m in motivos)
-                           + f"\n\n{detalhe}\n\n{ajuda}", assignees=[dona])["number"]
-              api("PUT", f"issues/{n}/lock", lock_reason="resolved")
-              print("::warning::Alteração invulgar, foi aberto um alerta.")
+              corpo = (f"## ALERTA\n\n@{dona} esta alteração merece ser confirmada.\n\n"
+                       + "\n".join(f"- {m}" for m in motivos))
+              print("::warning::Alteração invulgar.")
+          else:
+              corpo = f"@{dona} houve uma alteração no repositório."
+          # Se o ramo foi apagado, já não há alteração onde comentar, e o aviso fica na versão atual do ramo principal.
+          alvo = os.environ["GITHUB_SHA"] if not ev.get("deleted") else api("GET", "commits/main")["sha"]
+          api("POST", f"commits/{alvo}/comments", body=f"{corpo}\n\n{detalhe}\n\n{ajuda}")
           PY
