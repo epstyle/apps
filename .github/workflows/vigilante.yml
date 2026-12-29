@@ -8,7 +8,8 @@ on:
   push:
 
 permissions:
-  contents: read
+  # O GitHub só deixa comentar uma alteração com esta permissão. O vigilante não altera ficheiros.
+  contents: write
 
 concurrency:
   group: vigilante
