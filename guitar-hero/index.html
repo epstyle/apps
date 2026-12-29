@@ -1372,6 +1372,7 @@ async function spPoll(){
 /* Sem música a tocar: durante o acompanhamento, a posição fica parada onde estava, em vez de voltar ao início. */
 function spNone(){
   if (mode==='mic' && rawBase==='track' && perf()-t0>25){ sp=null; const ok = stopAll(); spRender(); if (ok) spNote('A música chegou ao fim e os acordes ficaram guardados.'); return; }
+  if (micPause(false)){ sp=null; spRender(); return; }
   if (mode==='replay' && sp && liveSync()){ sp = Object.assign({}, sp, {progress: trackPos(), playing:false, at:perf()}); clk=null; spRender(); }
   else { sp = null; spRender(); }
 }
@@ -1388,8 +1389,22 @@ async function onPlaying(info){
   if (!ok || mode!=='idle' || !sp || sp.id!==info.id || !sp.playing){ if (mode==='idle') freeMic(); return; }
   startMic(true, tail);
 }
+/* Com o Spotify em pausa, o estado deixa de dizer «A ouvir» e, ao fim de um minuto, a escuta é encerrada e o microfone é libertado. */
+let idleAt=0;
+function micPause(playing){
+  if (mode!=='mic' || !tok){ idleAt=0; return false; }
+  if (playing){ if (idleAt){ idleAt=0; setStatus('A ouvir',true); } return false; }
+  if (!idleAt){ idleAt=perf(); setStatus('Spotify em pausa',false); return false; }
+  if (perf()-idleAt<60) return false;
+  idleAt=0; let ok=false;
+  if (rawBase==='track' && raw.length){ quiet=true; ok=stopAll(); quiet=false; } else dropMic();
+  spNote(ok ? 'O Spotify esteve em pausa durante um minuto, pelo que a escuta foi encerrada e a parte já ouvida ficou guardada.'
+    : 'O Spotify esteve em pausa durante um minuto, pelo que a escuta foi encerrada. Para aprender a música, inicie-a no Spotify e carregue em «Ouvir e aprender a música».');
+  return true;
+}
 function spGot(info){
   sp = info; clkPush(info); spRender();
+  if (micPause(info.playing)){ lastTrackId=info.id; lastPlaying=false; return; }
   if (mode==='mic') pollLog.push([+(info.at-t0).toFixed(3), info.progress, info.playing?1:0, info.id.slice(0,6)]);
   if (mode==='replay') setStatus(liveSync() ? 'A seguir o Spotify' : 'A tocar', true);
   if (mode==='mic' && rawBase==='track'){
@@ -1596,7 +1611,7 @@ async function startMic(auto, tail){
     await ensureCtx();
     if (!srcNode){ srcNode = ctx.createMediaStreamSource(micStream); srcNode.connect(anaC); srcNode.connect(anaT); }
     try{ const tk=micStream.getAudioTracks()[0], g=tk.getSettings(); micInfo=JSON.stringify({l:tk.label, ec:g.echoCancellation, ns:g.noiseSuppression, agc:g.autoGainControl, sr:g.sampleRate, vi:g.voiceIsolation}); }catch(e){}
-    beginSession('mic'); autoSess = auto===true; pausedAt=0; setStatus('A ouvir',true);
+    beginSession('mic'); autoSess = auto===true; pausedAt=0; idleAt=0; setStatus('A ouvir',true);
     if (tail && tail.fr.length){ frames = tail.fr.map(f=>({t:f.p-t0, n:f.n})); fluxT = tail.ft.map(p=>p-t0); fluxV = tail.fv.slice(); }
     if (tok) spPoll();
     if (auto===true) spNote('A música que está a tocar ainda não estava aprendida por completo, por isso a aplicação começou a ouvi-la.');
