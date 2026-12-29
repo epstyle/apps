@@ -53,11 +53,19 @@ jobs:
           quem = (ev.get("sender") or {}).get("login", "desconhecida")
           ramo = limpo(ev.get("ref", "").replace("refs/heads/", ""))
           commits = ev.get("commits") or []
-          ficheiros = {}
-          for c in commits:
-              for chave, nome in (("added", "acrescentado"), ("modified", "alterado"), ("removed", "apagado")):
-                  for f in c.get(chave) or []:
-                      ficheiros[f] = nome
+          # A lista de ficheiros não vem no aviso do GitHub, por isso é pedida à parte.
+          ficheiros, sem_lista = {}, False
+          if not ev.get("deleted"):
+              antes, depois = ev.get("before", ""), ev.get("after", "")
+              pedido = f"commits/{depois}" if ev.get("created") or not antes.strip("0") else f"compare/{antes}...{depois}"
+              try:
+                  nomes = {"added": "acrescentado", "removed": "apagado", "renamed": "com novo nome"}
+                  for f in api("GET", pedido).get("files") or []:
+                      ficheiros[f["filename"]] = nomes.get(f["status"], "alterado")
+                      if f.get("previous_filename"):
+                          ficheiros[f["previous_filename"]] = "nome antigo"
+              except SystemExit:
+                  sem_lista = True
 
           motivos = []
           if quem.lower() not in conhecidas:
@@ -66,6 +74,8 @@ jobs:
               motivos.append("O histórico foi reescrito, ou seja, podem ter sido retiradas alterações antigas.")
           if ev.get("deleted"):
               motivos.append("Foi apagado um ramo do repositório.")
+          if sem_lista:
+              motivos.append("Não foi possível obter a lista de ficheiros alterados.")
           if any(f.startswith(".github/") for f in ficheiros):
               motivos.append("O próprio vigilante, ou outra automatização do repositório, foi alterado.")
 
