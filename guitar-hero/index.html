@@ -5,6 +5,7 @@
     https://lrclib.net            envia o título, o artista e a duração da música, para obter a letra com tempos
     https://api.spotify.com       lê a música que está a tocar e a posição em que vai
     https://accounts.spotify.com  autoriza a ligação à conta Spotify (a palavra-passe é escrita no site do Spotify, nunca aqui)
+  Ligações que só se abrem quando se carrega nelas, num separador novo: ultimate-guitar.com e chordify.net (recebem o título e o artista, dentro do endereço, e o que qualquer site vê, como o endereço IP).
   O som do microfone é analisado no navegador e não é gravado nem enviado. Fica guardado, só neste navegador, um resumo numérico
   das notas ouvidas em cada música, para a análise poder ser melhorada sem nova escuta.
   A autorização do Spotify fica guardada apenas enquanto o separador estiver aberto, e é visível às outras páginas do mesmo endereço (epstyle.github.io).
@@ -194,6 +195,7 @@ button.small{padding:8px 12px;font-size:.9rem}
     <h1>Guitar Hero <span>by EP Style</span><sup>™</sup></h1>
     <nav class="tabs" role="tablist" aria-label="Áreas da aplicação">
       <button role="tab" data-v="tocar" aria-selected="true">Tocar</button>
+      <button role="tab" data-v="procurar" aria-selected="false">Procurar acordes</button>
       <button role="tab" data-v="acordes" aria-selected="false">Acordes</button>
       <button role="tab" data-v="letra" aria-selected="false">Letra</button>
       <button role="tab" data-v="musicas" aria-selected="false">Músicas e Spotify</button>
@@ -260,6 +262,26 @@ button.small{padding:8px 12px;font-size:.9rem}
     <div class="g-frets frets" id="frets"></div>
   </main>
 
+  <main class="view" id="v-procurar"><div class="cols">
+    <section class="panel">
+      <h2>Procurar os acordes desta música</h2>
+      <p class="note" id="chWhat" style="margin:0 0 12px"></p>
+      <div class="row" style="margin-bottom:12px">
+        <a class="btnlink" id="chUG" target="_blank" rel="noopener noreferrer" style="background:var(--accent);color:var(--accent-ink)">Ultimate Guitar</a>
+        <a class="btnlink" id="chCH" target="_blank" rel="noopener noreferrer" style="background:var(--panel2);color:var(--text);border:1px solid var(--line)">Chordify</a>
+      </div>
+      <p class="note" style="margin:0 0 8px"><b style="color:var(--text)">Ultimate Guitar.</b> Mostra a cifra com os acordes por cima da letra, que é o texto que pode copiar e colar na caixa «Colar os acordes». Escolha de preferência a versão com mais avaliações e confirme se o tom e o capo indicados coincidem com a gravação.</p>
+      <p class="note" style="margin:0"><b style="color:var(--text)">Chordify.</b> Serve sobretudo para conferir a sequência de acordes que a aplicação apresenta e para ver o desenho de cada um, ao passo que a cifra para colar na caixa «Colar os acordes» se encontra no Ultimate Guitar.</p>
+    </section>
+    <section class="panel">
+      <h2>Colar os acordes</h2>
+      <p class="note" style="margin:0 0 10px">No Ultimate Guitar, abra a cifra, copie o texto com a letra e os acordes e cole-o aqui. A aplicação lê apenas o texto e coloca cada acorde na palavra certa, com os tempos da letra. Se colar só a sequência de acordes, sem letra, a aplicação segue-a ao longo da música que já ouviu. Não descarregue ficheiros nem instale nada que esses sites proponham.</p>
+      <textarea id="chText" rows="8" maxlength="30000" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace" placeholder="C              G&#10;Uma linha da letra com acordes por cima&#10;(ou só os acordes, como D A Bm G)"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary small" id="chUse">Usar estes acordes</button><button class="small" id="trDown">Baixar meio tom</button><button class="small" id="trUp">Subir meio tom</button></div>
+      <p class="note" id="chNote"></p>
+    </section>
+  </div></main>
+
   <main class="view" id="v-acordes"><div class="cols">
     <section class="panel">
       <h2>Corrigir os acordes</h2>
@@ -286,14 +308,7 @@ button.small{padding:8px 12px;font-size:.9rem}
       <p class="note" id="assignNote"></p>
       <button class="small" id="asgReset" hidden>Repor os acordes de fábrica</button>
     </section>
-    <section class="panel">
-      <h2>Usar acordes da internet</h2>
-      <p class="note" style="margin:0 0 10px">Procure a música num site de acordes, copie o texto com a letra e os acordes e cole-o aqui. A aplicação lê apenas o texto e coloca cada acorde na palavra certa, com os tempos da letra. Não descarregue ficheiros nem instale nada que esses sites proponham.</p>
-      <div class="row" style="margin-bottom:8px"><a class="btnlink" id="chSearch" target="_blank" rel="noopener noreferrer" style="background:var(--accent);color:var(--accent-ink)">Procurar os acordes desta música</a></div>
-      <textarea id="chText" rows="8" maxlength="30000" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace" placeholder="C              G&#10;Uma linha da letra com acordes por cima"></textarea>
-      <div class="row" style="margin-top:8px"><button class="primary small" id="chUse">Usar estes acordes</button><button class="small" id="trDown">Baixar meio tom</button><button class="small" id="trUp">Subir meio tom</button></div>
-      <p class="note" id="chNote"></p>
-    </section></div>
+</div>
   </div></main>
 
   <main class="view" id="v-letra"><section class="panel">
@@ -361,6 +376,7 @@ button.small{padding:8px 12px;font-size:.9rem}
       <li>Abra esta página no Chrome do tablet ou do computador e, na área «Músicas e Spotify», faça a ligação à sua conta.</li>
       <li>Carregue em «Ouvir e aprender a música» e inicie de imediato a música, desde o princípio, no Spotify, com o altifalante perto do aparelho em que esta página está aberta. Com o Spotify ligado, a escuta termina sozinha no fim da música, ao passo que, sem essa ligação, terá de carregar em «Parar».</li>
       <li>Acerte o capo da guitarra com o valor indicado junto ao título da música, com os botões CAPO+ e CAPO− da própria guitarra. As cores não mudam de música para música, porque o verde é sempre C, o azul é sempre Dm e assim por diante, e é o capo que leva a guitarra para o tom da gravação. Se preferir tocar os acordes originais, escolha «Sem capo sempre que possível» na área «Acordes».</li>
+      <li>Se a aplicação demorar a aprender a música ou se aparecerem acordes que a guitarra não toca, abra a área «Procurar acordes», procure a música no Ultimate Guitar e cole a cifra, para ter os acordes de imediato, e use o Chordify para conferir a sequência.</li>
       <li>Carregue em «Tocar com a música» e toque no traste da cor que estiver em destaque, seguindo os acordes que aparecem por cima das palavras da letra e as setas do ritmo sugerido. Com o Spotify ligado, a aplicação segue sozinha a posição da música, ao passo que, sem essa ligação, terá de iniciar a música quando a contagem chegar a zero.</li>
     </ol>
     <p class="note" style="margin-top:10px">A deteção reconhece acordes maiores e menores, pelo que os acordes mais complexos aparecem na forma simplificada. O ritmo indicado é uma sugestão ajustada ao andamento da música, em compasso de quatro tempos, e não a batida exata da gravação. O som é analisado dentro do navegador e não é gravado nem enviado para nenhum servidor. Fica guardado, apenas neste navegador, um resumo numérico das notas ouvidas em cada música, a partir do qual não é possível reconstituir o som, para que a análise possa ser melhorada sem nova escuta. Esta página comunica sozinha com dois serviços: o LRCLIB, ao qual envia o título, o artista e a duração da música para obter a letra, e o Spotify, do qual lê a música que está a tocar e a posição em que vai. O botão «Procurar os acordes desta música» abre, noutro separador, uma pesquisa no Google com o título e o artista, e só quando carrega nele. As músicas aprendidas, incluindo as favoritas, ficam guardadas neste navegador e, se o escolher na área «Músicas e Spotify», também num ficheiro do seu computador, que não se perde quando apagar os cookies.</p>
@@ -1162,11 +1178,17 @@ $('edAdd').onclick = () => { const s=song(); if (!s||edSel<0) return; const g=s.
 
 /* ===== Acordes colados de um site ===== */
 const cleanTitle = t => String(t||'').replace(/\s*[-(\[].*(remaster|version|edit|single|live|mono|stereo|mix).*$/i,'').trim();
-function chordSearch(){ const t=cleanTitle($('title').value||(sp&&sp.title)), a=$('artist').value||(sp&&sp.artist)||''; $('chSearch').href='https://www.google.com/search?q='+encodeURIComponent((t+' '+a+' chords').trim()); }
+function chordSearch(){
+  const t=cleanTitle($('title').value||(sp&&sp.title)), a=$('artist').value||(sp&&sp.artist)||'', q=(t+' '+a).trim();
+  $('chUG').href = q ? 'https://www.ultimate-guitar.com/search.php?search_type=title&value='+encodeURIComponent(q) : 'https://www.ultimate-guitar.com/';
+  $('chCH').href = q ? 'https://chordify.net/search/'+encodeURIComponent(q) : 'https://chordify.net/';
+  $('chWhat').textContent = q ? 'A procurar «'+q+'». Os dois sites abrem num separador novo, e só lhes são enviados o título e o artista, dentro do endereço, além do que qualquer site vê, como o endereço IP.' : 'Ainda não há uma música aberta. Escreva o título e o artista na área «Músicas e Spotify» ou ligue ao Spotify, e as ligações abaixo passam a procurar essa música.';
+}
 function useSheet(){
   const sh=parseChordSheet($('chText').value), n=sh.rows.reduce((a,r)=>a+r.chords.length,0), say=t=>{ $('chNote').textContent=t; };
   if (!n){ say('Não encontrei acordes no texto colado. Copie a parte da página em que os acordes aparecem por cima da letra.'); return; }
-  const L=parseLyrics($('lyrics').value).timed; if (!L.some(l=>l.text)){ say('Para colocar os acordes no momento certo é precisa a letra com tempos. Procure-a primeiro na área «Letra».'); return; }
+  if (sh.rows.filter(r=>r.chords.length).every(r=>!r.words.length)){ useProgression(sh, say); return; }
+  const L=parseLyrics($('lyrics').value).timed; if (!L.some(l=>l.text)){ say('Para colocar os acordes no momento certo é necessária a letra com tempos. Procure-a primeiro na área «Letra».'); return; }
   let s=song(); if (mode==='mic'||mode==='demo'){ dropMic(); } else if (mode==='replay') stopAll();
   const sameSp = sp && (!s || !s.trackId || s.trackId===sp.id) && $('title').value.trim().toLowerCase()===sp.title.toLowerCase();
   if (!s && sameSp) s=lib.songs.find(x=>x.trackId===sp.id)||null;
@@ -1180,21 +1202,66 @@ function useSheet(){
   else if (!s.edited) s.autoSegs=s.segs;
   s.segs=res.segs; s.edited=true; s.src='folha'; keyFrom(s); s.algo=ALGO;
   lib.cur=s.id; shownId=null; edSel=-1; save(); renderAll();
-  say(`Acordes colocados em ${res.lines} das ${res.total} linhas da letra`+(auto?', já passados para o tom da gravação':sh.capo?`, já ajustados ao capo no ${sh.capo}.º traste`:'')+'. Confirme-os em «Corrigir os acordes» e corrija o que for preciso.'+(s.bpm?'':' O ritmo só aparece depois de a aplicação ouvir a música uma vez.'));
+  say(`Acordes colocados em ${res.lines} das ${res.total} linhas da letra`+(auto?', já passados para o tom da gravação':sh.capo?`, já ajustados ao capo no ${sh.capo}.º traste`:'')+'. Confirme-os na área «Acordes», em «Corrigir os acordes», e corrija o que for preciso.'+(s.bpm?'':' O ritmo só aparece depois de a aplicação ouvir a música uma vez.'));
+  if (sp && sp.playing && s.trackId===sp.id) startPlay();
+}
+/* Segue uma sequência de acordes sem letra, como D A Bm G, ao longo dos acordes ouvidos: cada acorde ouvido fica com o que a sequência
+   prevê nesse ponto, o que corrige os acordes de fora e as hesitações. Experimenta os doze tons, porque a cifra pode estar noutro tom. */
+function followProgression(guide, P){
+  const L=P.length; if (!L || !guide.length) return null;
+  const close=(a,b)=> a===b ? 0 : (a-a%12===b-b%12 ? 1 : (a%12===b%12 ? 0.6 : 1));
+  let best=null;
+  for (let k=0;k<12;k++){
+    const Q=P.map(c=>shiftC(c,k)); let dp=new Float64Array(L).fill(0); const back=[];
+    guide.forEach((g,i)=>{
+      const w=Math.min(4,Math.max(0.3,g.t1-g.t0)), nd=new Float64Array(L), bk=new Int16Array(L);
+      for (let q=0;q<L;q++){
+        let m=Infinity, mp=0;
+        if (i===0){ m=0; mp=q; }
+        else { const a=(q+L-1)%L, b=(q+L-2)%L, c=(q+L-3)%L; m=dp[a]; mp=a; if (dp[q]+0.5<m){ m=dp[q]+0.5; mp=q; } if (dp[b]+0.8<m){ m=dp[b]+0.8; mp=b; } if (dp[c]+1.6<m){ m=dp[c]+1.6; mp=c; } }
+        nd[q]=m+w*close(g.c,Q[q]); bk[q]=mp;
+      }
+      dp=nd; back.push(bk);
+    });
+    let e=0; for (let q=1;q<L;q++) if (dp[q]<dp[e]) e=q;
+    const cost=dp[e]+(k?0.4:0); if (best && cost>=best.cost) continue;
+    const pos=new Array(guide.length); let q=e; for (let i=guide.length-1;i>=0;i--){ pos[i]=q; q=back[i][q]; }
+    best={cost,k,Q,pos};
+  }
+  const out=[]; let hit=0;
+  guide.forEach((g,i)=>{ const c=best.Q[best.pos[i]]; if (c===g.c) hit++; const l=out[out.length-1]; if (l && l.c===c) l.t1=g.t1; else out.push({c,t0:g.t0,t1:g.t1}); });
+  return {segs:out, shift:best.k, hit, total:guide.length};
+}
+function useProgression(sh, say){
+  if (mode==='mic'||mode==='demo'){ say('Termine a escuta, abra a música em «Músicas e Spotify» e cole a sequência depois.'); return; }
+  const s=song(), guide = s ? (s.autoSegs||(s.src==='folha'?null:s.segs)) : null;
+  if (!s){ say('Abra primeiro a música em «Músicas e Spotify». Como esta sequência não tem letra, a aplicação precisa de a ter ouvido uma vez para saber em que momento entra cada acorde.'); return; }
+  if (!guide || guide.length<4){ say('A escuta desta música ainda tem poucos acordes. Deixe a aplicação ouvir a música até ao fim e cole a sequência outra vez.'); return; }
+  const P=[]; sh.rows.forEach(r=>r.chords.forEach(c=>P.push(shiftC(c.c,sh.capo))));
+  if (P.length<3){ say('Cole pelo menos três acordes, por exemplo a sequência que se repete ao longo da música.'); return; }
+  if (P.length>400){ say('A sequência é demasiado comprida. Cole só a parte que se repete.'); return; }
+  const res=followProgression(guide, P);
+  if (!res || res.hit<0.5*res.total){ say('A sequência colada não se parece com a música ouvida, pelo que a deixei de fora. Confirme se é a mesma canção e se copiou só os acordes.'); return; }
+  if (mode==='replay') stopAll();
+  if (!s.edited) s.autoSegs=s.segs.map(g=>({...g}));
+  s.segs=tidySegs(res.segs, guide[guide.length-1].t1); s.edited=true; s.src='folha'; keyFrom(s); s.algo=ALGO;
+  save(); edSel=-1; renderAll();
+  say(`Sequência de ${P.length} acordes seguida ao longo da música: ${res.hit} dos ${res.total} acordes ouvidos já coincidiam com ela`+(res.shift?', e foi passada para o tom da gravação':'')+'. Confirme-a em «Corrigir os acordes», na área «Acordes». Para voltar aos acordes ouvidos, use «Repor» nessa mesma área.');
   if (sp && sp.playing && s.trackId===sp.id) startPlay();
 }
 twice('chUse', ask => { const s=song(); if (ask) return !!(s && s.edited && chordCount()); useSheet(); return false; });
 const chordCount = () => parseChordSheet($('chText').value).rows.reduce((a,r)=>a+r.chords.length,0);
 /* Passa toda a música para meio tom acima ou abaixo, sem tocar nas correções. */
-function transpose(d){ const s=song(); if (!s || s.src!=='folha'){ $('chNote').textContent='Estes botões só se usam depois de colar uma folha de acordes.'; return; }
-  s.segs=s.segs.map(g=>({...g,c:shiftC(g.c,d)})); keyFrom(s); refresh(); const p=plan(); $('chNote').textContent=`As cores mantêm-se e o capo passou a ${signed(p.capo)}.`; if (mode!=='idle') paintCapo(); }
+function transpose(d){ const s=song(); if (!s || mode==='mic' || mode==='demo'){ $('chNote').textContent='Estes botões só se usam com uma música já aprendida ou com acordes colados, aberta em «Músicas e Spotify».'; return; }
+  if (!s.edited) s.autoSegs=s.segs.map(g=>({...g}));
+  s.edited=true; s.segs=s.segs.map(g=>({...g,c:shiftC(g.c,d)})); keyFrom(s); refresh(); const p=plan(); $('chNote').textContent=`Os acordes passaram meio tom ${d>0?'acima':'abaixo'}, as cores mantêm-se e o capo passou a ${signed(p.capo)}.`; if (mode!=='idle') paintCapo(); }
 $('trDown').onclick = () => transpose(-1); $('trUp').onclick = () => transpose(1);
 
 /* ===== Áreas, ecrã inteiro e tamanho da letra ===== */
-function showView(v){ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v)); document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v)); if (v==='acordes') chordSearch(); window.scrollTo(0,0); sheetCur=-2; }
+function showView(v){ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v)); document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v)); if (v==='procurar') chordSearch(); window.scrollTo(0,0); sheetCur=-2; }
 document.querySelectorAll('.tabs button').forEach(b=>{ b.onclick=()=>showView(b.dataset.v); });
 $('capo').onclick = () => showView('acordes');
-$('goChords').onclick = () => showView('acordes'); $('goSpotify').onclick = () => showView('musicas');
+$('goChords').onclick = () => showView('procurar'); $('goSpotify').onclick = () => showView('musicas');
 $('btnFull').onclick = async () => { try{ if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); try{ await screen.orientation.lock('landscape'); }catch(e){} } }catch(e){} };
 document.addEventListener('fullscreenchange',()=>{ $('btnFull').textContent = document.fullscreenElement ? 'Sair do ecrã inteiro' : 'Ecrã inteiro'; });
 let fs=1; try{ fs=Math.min(1.8,Math.max(0.8,+localStorage.getItem('gh-ep-fs')||1)); }catch(e){}
@@ -1697,3 +1764,4 @@ booted=true; renderAll(); requestAnimationFrame(frame); fileBoot(); upgradeSongs
 </script>
 </body>
 </html>
+
