@@ -1,8 +1,9 @@
-# Vigilante do repositório.
+# Vigilante Claude, do repositório.
+# As alterações enviadas pelo Claude têm a descrição a começar por «Claude:», para se reconhecerem no assunto do e-mail.
 # A cada alteração enviada, deixa junto dela um comentário em português que avisa a dona do repositório.
 # Quando a alteração é invulgar, o comentário começa por ALERTA e diz porquê.
 # Não usa código de terceiros nem precisa da área «Issues», que está desligada neste repositório.
-name: Vigilante
+name: Vigilante Claude
 
 on:
   push:
@@ -98,11 +99,11 @@ jobs:
                    "Se não a reconhece, mude a palavra-passe do GitHub e mostre esta página ao Claude antes de voltar a usar a aplicação.")
 
           if motivos:
-              corpo = (f"## ALERTA\n\n@{dona} esta alteração merece ser confirmada.\n\n"
+              corpo = (f"## ALERTA do Vigilante Claude\n\n@{dona} esta alteração merece ser confirmada.\n\n"
                        + "\n".join(f"- {m}" for m in motivos))
               print("::warning::Alteração invulgar.")
           else:
-              corpo = f"@{dona} houve uma alteração no repositório."
+              corpo = f"**Vigilante Claude**\n\n@{dona} houve uma alteração no repositório."
           # Se o ramo foi apagado, já não há alteração onde comentar, e o aviso fica na versão atual do ramo principal.
           alvo = os.environ["GITHUB_SHA"] if not ev.get("deleted") else api("GET", "commits/main")["sha"]
           api("POST", f"commits/{alvo}/comments", body=f"{corpo}\n\n{detalhe}\n\n{ajuda}")
